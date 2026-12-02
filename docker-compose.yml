@@ -1,0 +1,28 @@
+services:
+  serverflow:
+    # 部署时替换为实际仓库地址；也可通过环境变量 SERVERFLOW_IMAGE 覆盖
+    image: ${SERVERFLOW_IMAGE:-ghcr.io/xushier/server-flow:latest}
+    container_name: serverflow
+    restart: unless-stopped
+    ports:
+      # 宿主机端口:容器端口（容器内固定 3001）
+      - "${SERVERFLOW_PORT:-3001}:3001"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      # 首次启动创建 admin 时使用；不设置则默认 admin123，登录后请及时修改
+      # ADMIN_PASSWORD: change-me
+    volumes:
+      # SQLite 数据库与旧版 db.json 持久化目录（备份直接拷贝 ./data 即可）
+      - ./data:/app/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

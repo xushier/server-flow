@@ -1,0 +1,63 @@
+# ServerFlow
+
+家庭 / 小型机房拓扑可视化工具：拓扑、机柜、服务、自动发现与多用户设置，支持 SQLite 持久化与 Docker 多架构部署。
+
+## 功能
+
+- 三种拓扑布局：树形分层、横向分栏、力导向
+- 正交总线自动布线、悬停联动高亮、拖动碰撞检测
+- 机柜视图、Docker 容器分组、服务清单、局域网发现
+- SQLite 持久化、登录校验、用户与权限管理、数据导出 / 导入
+- 明亮 / 暗色主题、琥珀等强调色、字体切换
+
+## 快速部署
+
+镜像支持 `linux/amd64` 与 `linux/arm64`。
+
+```bash
+# docker-compose.yml 中 SERVERFLOW_IMAGE 默认为 ghcr.io/xushier/server-flow:latest
+docker compose pull
+docker compose up -d
+```
+
+默认访问 `http://<host>:3001`，首次启动创建管理员 `admin`（默认密码 `admin123`，可通过 `ADMIN_PASSWORD` 覆盖），登录后请及时修改。
+
+数据保存在 `./data`（容器内 `/app/data`），备份时直接复制该目录即可。
+
+### 环境变量
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `SERVERFLOW_IMAGE` | `ghcr.io/xushier/server-flow:latest` | 镜像地址，可指定版本标签 `v1.0.0` |
+| `SERVERFLOW_PORT` | `3001` | 宿主机端口 |
+| `TZ` | `Asia/Shanghai` | 时区 |
+| `ADMIN_PASSWORD` | `admin123` | 首次启动时创建 admin 的密码 |
+
+### 镜像标签
+
+推送 `v*` 标签时由 GitHub Actions 自动构建并发布：
+
+- `latest`
+- `v1.0.0`
+- `1.0.0`
+
+## 版本管理
+
+版本号遵循 SemVer，唯一来源为 `package.json`；每次更新需递增版本号，并在 `src/lib/version.ts` 的 `CHANGELOG` 顶部补充版本说明。
+
+网页中可在侧边栏底部与「设置 → 版本与更新」查看当前版本和更新说明。
+
+## 本地开发
+
+```bash
+npm install
+npm run dev        # 前端 5173 + API 3001
+npm run check      # TypeScript 检查
+npm run build      # 生产构建
+```
+
+本地构建镜像：
+
+```bash
+docker build -t serverflow:local .
+```

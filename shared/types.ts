@@ -1,0 +1,222 @@
+export type NodeKind =
+  | 'internet'
+  | 'router'
+  | 'switch'
+  | 'ap'
+  | 'host'
+  | 'vm'
+  | 'lxc'
+  | 'dockerGroup'
+  | 'docker'
+  | 'nas'
+  | 'device';
+
+export type NodeStatus = 'online' | 'offline' | 'unknown';
+
+export interface PortEntry {
+  port: number;
+  protocol: 'tcp' | 'udp';
+  service?: string;
+  public?: boolean;
+}
+
+export interface ProxyRule {
+  domain: string;
+  targetIp: string;
+  targetPort: number;
+  scheme?: 'http' | 'https';
+  provider?: string;
+  enabled?: boolean;
+}
+
+export interface Position {
+  x: number;
+  y: number;
+}
+
+export interface Room {
+  id: string;
+  name: string;
+  floor?: string;
+  notes?: string;
+}
+
+export interface Rack {
+  id: string;
+  name: string;
+  roomId?: string;
+  heightU: number;
+  power?: string;
+  notes?: string;
+}
+
+/** 物理位置：虚拟机/容器默认继承宿主的房间与机柜 */
+export interface NodeLocation {
+  roomId?: string;
+  rackId?: string;
+  /** 起始 U 位，从机柜底部 1U 开始 */
+  rackUnit?: number;
+  /** 设备占用高度（U） */
+  heightU?: number;
+  face?: 'front' | 'rear';
+}
+
+export interface TopoNode {
+  id: string;
+  name: string;
+  kind: NodeKind;
+  parentId?: string | null;
+  ip?: string;
+  mac?: string;
+  os?: string;
+  notes?: string;
+  status?: NodeStatus;
+  ports?: PortEntry[];
+  proxies?: ProxyRule[];
+  collapsed?: boolean;
+  position: Position;
+  tags?: string[];
+  meta?: Record<string, string | number | boolean>;
+  location?: NodeLocation | null;
+}
+
+export type EdgeKind = 'physical' | 'virtual' | 'proxy';
+
+export interface TopoEdge {
+  id: string;
+  source: string;
+  target: string;
+  kind: EdgeKind;
+  label?: string;
+  port?: number;
+}
+
+export interface TopologyPayload {
+  nodes: TopoNode[];
+  edges: TopoEdge[];
+  rooms: Room[];
+  racks: Rack[];
+  updatedAt: string;
+}
+
+export interface ScanResult {
+  ip: string;
+  alive: boolean;
+  hostname?: string;
+  mac?: string;
+  openPorts: number[];
+  guessedKind: NodeKind;
+  latencyMs?: number;
+}
+
+export interface PveGuest {
+  vmid: number;
+  name: string;
+  type: 'qemu' | 'lxc';
+  status: string;
+  cpus?: number;
+  maxmem?: number;
+  node: string;
+}
+
+export interface DockerPortMapping {
+  privatePort: number;
+  publicPort?: number;
+  type: string;
+}
+
+export interface DockerContainerInfo {
+  id: string;
+  name: string;
+  image: string;
+  state: string;
+  status: string;
+  ports: DockerPortMapping[];
+  networks: string[];
+  composeProject?: string;
+  composeService?: string;
+}
+
+export interface DockerDiscoveryResult {
+  info: {
+    name?: string;
+    serverVersion?: string;
+    os?: string;
+    containers: number;
+    running: number;
+  };
+  containers: DockerContainerInfo[];
+}
+
+export interface SshServiceInfo {
+  name: string;
+  description?: string;
+  ports?: number[];
+}
+
+export interface SshHostInfo {
+  hostname?: string;
+  os?: string;
+  kernel?: string;
+  arch?: string;
+  docker: boolean;
+  dockerVersion?: string;
+}
+
+export interface SshDiscoveryResult {
+  host: SshHostInfo;
+  containers: DockerContainerInfo[];
+  services: SshServiceInfo[];
+  listeningPorts: number[];
+}
+
+/** 从 Lucky 等反代工具粘贴的服务清单 */
+export interface ProxyImportItem {
+  name: string;
+  targetIp?: string;
+  targetPort?: number;
+  domain?: string;
+  domainPort?: number;
+  scheme?: 'http' | 'https';
+  notes?: string;
+}
+
+export interface ParsedImportItem {
+  name: string;
+  ip?: string;
+  port?: number;
+  image?: string;
+  status?: string;
+  tags?: string[];
+}
+
+export const KIND_LABELS: Record<NodeKind, string> = {
+  internet: '外网',
+  router: '路由',
+  switch: '交换',
+  ap: '无线',
+  host: 'PVE 主机',
+  vm: '虚拟机',
+  lxc: 'LXC 容器',
+  dockerGroup: 'Docker 分组',
+  docker: 'Docker 容器',
+  nas: '存储',
+  device: '设备',
+};
+
+/** 可上架到机柜的硬件类型 */
+export const RACKABLE_KINDS: NodeKind[] = ['router', 'switch', 'ap', 'host', 'nas', 'device'];
+
+export const KIND_ORDER: NodeKind[] = [
+  'internet',
+  'router',
+  'switch',
+  'ap',
+  'host',
+  'vm',
+  'lxc',
+  'nas',
+  'dockerGroup',
+  'docker',
+  'device',
+];

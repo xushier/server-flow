@@ -1,0 +1,326 @@
+import { useEffect, useRef, useState } from 'react';
+import { Loader2, Play, Square, Waypoints } from 'lucide-react';
+import { api, startScan } from '@/lib/api';
+import { kindMeta } from '@/lib/kinds';
+import { useTopologyStore } from '@/store/useTopologyStore';
+import type { ScanResult } from '../../../shared/types';
+import ParentPicker from './ParentPicker';
+
+interface LogLine {
+  id: number;
+  time: string;
+  text: string;
+  tone: 'info' | 'hit' | 'error';
+}
+
+let logSeed = 0;
+
+export default function ScanPanel() {
+  const nodes = useTopologyStore((state) => state.nodes);
+  const bulkAdd = useTopologyStore((state) => state.bulkAdd);
+  const saving = useTopologyStore((state) => state.saving);
+
+  const [cidr, setCidr] = useState('192.168.1.0/24');
+  const [portText, setPortText] = useState('');
+  const [timeoutMs, setTimeoutMs] = useState(800);
+  const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
+  const [results, setResults] = useState<ScanResult[]>([]);
+  const [logs, setLogs] = useState<LogLine[]>([]);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [parentId, setParentId] = useState('');
+  const closer = useRef<null | (() => void)>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    api
+      .discoverInfo()
+      .then((info) => {
+        setCidr(info.cidr);
+        setPortText(info.ports.join(','));
+      })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
+  }, [logs]);
+
+  useEffect(() => () => closer.current?.(), []);
+
+  const pushLog = (text: string, tone: LogLine['tone'] = 'info') => {
+    logSeed += 1;
+    const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    setLogs((prev) => [...prev.slice(-160), { id: logSeed, time, text, tone }]);
+  };
+
+  const start = () => {
+    if (running) return;
+    setResults([]);
+    setSelected(new Set());
+    setProgress({ done: 0, total: 0 });
+    setLogs([]);
+    setRunning(true);
+    pushLog(`开始扫描 ${cidr}，端口 ${portText || '默认'}`);
+    closer.current = startScan(
+      {
+        cidr,
+        ports: portText
+          .split(',')
+          .map((item) => Number(item.trim()))
+          .filter((item) => Number.isInteger(item) && item > 0),
+        timeout: timeoutMs,
+      },
+      {
+        onProgress: (done, total) => setProgress({ done, total }),
+        onHost: (host) => {
+          setResults((prev) => [...prev, host]);
+          pushLog(
+            `发现 ${host.ip}${host.hostname ? ` · ${host.hostname}` : ''} · ${
+              host.openPorts.join('/') || '无开放端口'
+            }`,
+            'hit',
+          );
+        },
+        onDone: (list) => {
+          setRunning(false);
+          setResults(list);
+          pushLog(`扫描完成，命中 ${list.length} 台设备`, 'hit');
+        },
+        onError: (message) => {
+          setRunning(false);
+          pushLog(message, 'error');
+        },
+      },
+    );
+  };
+
+  const stop = () => {
+    closer.current?.();
+    setRunning(false);
+    pushLog('已手动停止扫描', 'error');
+  };
+
+  const addSelected = async () => {
+    const picked = results.filter((item) => selected.has(item.ip));
+    if (!picked.length) return;
+    await bulkAdd(
+      picked.map((item) => ({
+        name: item.hostname ? item.hostname.split('.')[0] : `host-${item.ip.split('.').pop()}`,
+        kind: item.guessedKind,
+        ip: item.ip,
+        mac: item.mac,
+        status: 'online' as const,
+        ports: item.openPorts.map((port) => ({ port, protocol: 'tcp' as const })),
+        tags: ['自动发现'],
+        notes: `扫描发现于 ${new Date().toLocaleString('zh-CN')}`,
+      })),
+      parentId || null,
+    );
+    setSelected(new Set());
+  };
+
+  const toggleAll = () => {
+    if (selected.size === results.length) setSelected(new Set());
+    else setSelected(new Set(results.map((item) => item.ip)));
+  };
+
+  const hostCount = nodes.filter((node) => node.kind === 'host').length;
+  const percent = progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+      <div className="panel flex flex-col gap-3 p-4">
+        <div>
+          <div className="font-display text-[13px] font-semibold">扫描参数</div>
+          <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted)]">
+            对本机所在网段做 ICMP 探测与 TCP 端口验证，结果可直接纳入拓扑。
+          </p>
+        </div>
+
+        <label className="flex flex-col gap-1.5">
+          <span className="label-xs">网段 CIDR</span>
+          <input value={cidr} onChange={(event) => setCidr(event.target.value)} className="field" />
+        </label>
+
+        <label className="flex flex-col gap-1.5">
+          <span className="label-xs">探测端口（逗号分隔）</span>
+          <input
+            value={portText}
+            onChange={(event) => setPortText(event.target.value)}
+            placeholder="22,80,443,8006"
+            className="field"
+          />
+        </label>
+
+        <label className="flex flex-col gap-1.5">
+          <span className="label-xs">单机超时（毫秒）</span>
+          <input
+            value={timeoutMs}
+            onChange={(event) => setTimeoutMs(Number(event.target.value.replace(/[^\d]/g, '')) || 800)}
+            className="field"
+          />
+        </label>
+
+        <ParentPicker value={parentId} onChange={setParentId} label="新设备归入" />
+
+        <div className="mt-1 flex gap-2">
+          {running ? (
+            <button type="button" className="btn flex-1" onClick={stop}>
+              <Square size={12} /> 停止扫描
+            </button>
+          ) : (
+            <button type="button" className="btn btn-primary flex-1" onClick={start}>
+              <Play size={13} /> 开始扫描
+            </button>
+          )}
+        </div>
+
+        <div className="mt-2 border-t border-[var(--line)] pt-3">
+          <div className="flex items-center justify-between font-mono text-[9px] text-[var(--dim)]">
+            <span>PROGRESS</span>
+            <span>{percent}%</span>
+          </div>
+          <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-[var(--line)]">
+            <div
+              className="h-full bg-[var(--amber)] transition-all duration-300"
+              style={{ width: `${percent}%` }}
+            />
+          </div>
+          <div className="mt-1.5 font-mono text-[9px] text-[var(--dim)]">
+            {progress.done} / {progress.total || '—'} hosts
+          </div>
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-4">
+        <div className="panel overflow-hidden">
+          <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-2.5">
+            <span className="flex items-center gap-2 font-display text-[12px] font-semibold">
+              <Waypoints size={13} className="text-[var(--teal)]" /> 扫描日志
+            </span>
+            {running && (
+              <span className="flex items-center gap-1.5 font-mono text-[9px] text-[var(--amber)]">
+                <Loader2 size={10} className="animate-spin" /> SCANNING
+              </span>
+            )}
+          </div>
+          <div ref={logRef} className="scan-log h-[168px] overflow-y-auto bg-[var(--surface-sunken)] px-4 py-3">
+            {logs.length === 0 && (
+              <div className="text-[var(--dim)]">
+                等待扫描… 本机网段会自动填入，默认端口覆盖 PVE / NAS / Docker 常用服务。
+              </div>
+            )}
+            {logs.map((line) => (
+              <div key={line.id} className="flex gap-2">
+                <span className="shrink-0 text-[var(--dim)]">{line.time}</span>
+                <span
+                  className={
+                    line.tone === 'hit'
+                      ? 'text-[var(--green)]'
+                      : line.tone === 'error'
+                        ? 'text-[var(--red)]'
+                        : 'text-[var(--muted)]'
+                  }
+                >
+                  {line.text}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="panel overflow-hidden">
+          <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-2.5">
+            <span className="font-display text-[12px] font-semibold">
+              发现结果 <span className="ml-1 font-mono text-[10px] text-[var(--dim)]">{results.length}</span>
+            </span>
+            <div className="flex items-center gap-2">
+              <button type="button" className="btn btn-ghost h-[26px]" onClick={toggleAll} disabled={!results.length}>
+                全选
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary h-[26px]"
+                disabled={!selected.size || saving}
+                onClick={() => void addSelected()}
+              >
+                加入拓扑 {selected.size ? `(${selected.size})` : ''}
+              </button>
+            </div>
+          </div>
+
+          <div className="max-h-[300px] overflow-auto">
+            <table className="w-full min-w-[720px] border-collapse text-left">
+              <thead className="sticky top-0 bg-[var(--panel-2)] font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--dim)]">
+                <tr>
+                  <th className="w-9 px-3 py-2" />
+                  <th className="px-2 py-2 font-normal">IP</th>
+                  <th className="px-2 py-2 font-normal">主机名</th>
+                  <th className="px-2 py-2 font-normal">推断类型</th>
+                  <th className="px-2 py-2 font-normal">开放端口</th>
+                  <th className="px-2 py-2 font-normal">MAC</th>
+                  <th className="px-2 py-2 font-normal">延迟</th>
+                </tr>
+              </thead>
+              <tbody>
+                {results.map((item) => {
+                  const meta = kindMeta(item.guessedKind);
+                  return (
+                    <tr
+                      key={item.ip}
+                      className="cursor-pointer border-b border-[var(--line-hair)] hover:bg-[var(--hover-bg-soft)]"
+                      onClick={() =>
+                        setSelected((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(item.ip)) next.delete(item.ip);
+                          else next.add(item.ip);
+                          return next;
+                        })
+                      }
+                    >
+                      <td className="px-3 py-2">
+                        <input
+                          type="checkbox"
+                          checked={selected.has(item.ip)}
+                          onChange={() => undefined}
+                          className="h-3 w-3 accent-[var(--amber)]"
+                        />
+                      </td>
+                      <td className="px-2 py-2 font-mono text-[11px] text-[var(--text)]">{item.ip}</td>
+                      <td className="max-w-[160px] truncate px-2 py-2 text-[11px] text-[var(--muted)]">
+                        {item.hostname ?? '—'}
+                      </td>
+                      <td className="px-2 py-2">
+                        <span className="chip h-[20px] px-1.5 text-[9px]" style={{ color: meta.color }}>
+                          {meta.short}
+                        </span>
+                      </td>
+                      <td className="px-2 py-2 font-mono text-[10px] text-[var(--muted)]">
+                        {item.openPorts.join(', ') || '—'}
+                      </td>
+                      <td className="px-2 py-2 font-mono text-[10px] text-[var(--dim)]">
+                        {item.mac ?? '—'}
+                      </td>
+                      <td className="px-2 py-2 font-mono text-[10px] text-[var(--dim)]">
+                        {item.latencyMs ? `${item.latencyMs}ms` : '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {!results.length && (
+              <div className="px-4 py-10 text-center font-mono text-[10px] text-[var(--dim)]">
+                {running ? '正在探测主机…' : '暂无结果，先运行一次扫描'}
+              </div>
+            )}
+          </div>
+          <div className="border-t border-[var(--line)] px-4 py-2 font-mono text-[9px] text-[var(--dim)]">
+            已建模 {hostCount} 台 PVE 主机 · 扫描结果默认标记「在线」
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
