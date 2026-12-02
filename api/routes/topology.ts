@@ -371,6 +371,7 @@ router.patch(
     const { db, result } = await mutate((current) => {
       const node = current.nodes.find((item) => item.id === id);
       if (!node) throw new Error('节点不存在');
+      const previousParentId = node.parentId ?? null;
       const allowed: (keyof TopoNode)[] = [
         'name',
         'kind',
@@ -397,6 +398,33 @@ router.patch(
       if (patch.location !== undefined) {
         node.location = sanitizeLocation(patch.location);
         validateLocation(current, node);
+      }
+      // 手动调整所属父设备时同步父子连线，避免只更新 parentId 而图中没有连线
+      const nextParentId = node.parentId ?? null;
+      if (nextParentId !== previousParentId) {
+        if (previousParentId) {
+          current.edges = current.edges.filter(
+            (edge) =>
+              !(
+                edge.target === node.id &&
+                edge.source === previousParentId &&
+                edge.kind === 'virtual'
+              ),
+          );
+        }
+        if (nextParentId) {
+          const linked = current.edges.some(
+            (edge) => edge.target === node.id && edge.source === nextParentId,
+          );
+          if (!linked) {
+            current.edges.push({
+              id: newId('e'),
+              source: nextParentId,
+              target: node.id,
+              kind: 'virtual',
+            });
+          }
+        }
       }
       return node;
     });

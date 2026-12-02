@@ -16,6 +16,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.2.1',
+    date: '2026-12-02',
+    title: '手动设置父设备后自动补全连线',
+    notes: [
+      '修复在设备抽屉手动选择「所属父设备」后，子节点与父设备之间不显示连线的问题；调整父级时会同步增删虚拟连线',
+    ],
+  },
+  {
     version: '1.2.0',
     date: '2026-12-02',
     title: '服务自动聚合与界面可读性优化',

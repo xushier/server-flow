@@ -41,6 +41,27 @@ function normalize(parsed: Partial<TopologyPayload> | null): {
       migrated = true;
     }
   }
+  // 旧数据修复：已有 parentId 但缺少父子连线时补一条虚拟连线
+  const linked = new Set<string>();
+  payload.edges.forEach((edge) => {
+    linked.add(`${edge.source}>${edge.target}`);
+    linked.add(`${edge.target}>${edge.source}`);
+  });
+  const nodeIds = new Set(payload.nodes.map((node) => node.id));
+  for (const node of payload.nodes) {
+    const parentId = node.parentId;
+    if (!parentId || !nodeIds.has(parentId)) continue;
+    if (linked.has(`${parentId}>${node.id}`)) continue;
+    payload.edges.push({
+      id: `e-parent-${node.id}`,
+      source: parentId,
+      target: node.id,
+      kind: 'virtual',
+    });
+    linked.add(`${parentId}>${node.id}`);
+    linked.add(`${node.id}>${parentId}`);
+    migrated = true;
+  }
   return { payload, migrated };
 }
 
