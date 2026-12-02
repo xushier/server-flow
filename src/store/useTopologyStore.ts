@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { api } from '@/lib/api';
-import type { Rack, Room, TopoEdge, TopoNode, TopologyPayload } from '../../shared/types';
+import type { BulkNodeInput, Rack, Room, TopoEdge, TopoNode, TopologyPayload } from '../../shared/types';
 import { computeAutoLayout } from '@/utils/layout';
 
 interface Snapshot {
@@ -33,7 +33,7 @@ interface TopoStore {
   applyLayout: () => Promise<void>;
   patchNode: (id: string, patch: Partial<TopoNode>) => Promise<void>;
   addNode: (input: Partial<TopoNode>) => Promise<void>;
-  bulkAdd: (inputs: Partial<TopoNode>[], parentId?: string | null) => Promise<number>;
+  bulkAdd: (inputs: BulkNodeInput[], parentId?: string | null) => Promise<number>;
   deleteNode: (id: string) => Promise<void>;
   addEdge: (input: Partial<TopoEdge>) => Promise<void>;
   deleteEdge: (id: string) => Promise<void>;

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import type {
+  BulkNodeInput,
   NodeLocation,
   NodeStatus,
   Rack,
@@ -128,7 +129,8 @@ router.post(
     const isIpv4 = (value: string) =>
       /^(\d{1,3}\.){3}\d{1,3}$/.test(value) && value.split('.').every((part) => Number(part) <= 255);
     const targets = current.nodes.filter(
-      (node) => !!node.ip && node.kind !== 'dockerGroup' && isIpv4(node.ip),
+      (node) =>
+        !!node.ip && node.kind !== 'dockerGroup' && node.kind !== 'service' && isIpv4(node.ip),
     );
     const statusMap = new Map<string, NodeStatus>();
     let cursor = 0;
@@ -299,7 +301,7 @@ router.post(
 router.post(
   '/nodes/bulk',
   route(async (req, res) => {
-    const body = req.body as { parentId?: string; nodes?: Partial<TopoNode>[] };
+    const body = req.body as { parentId?: string; nodes?: BulkNodeInput[] };
     const inputs = Array.isArray(body.nodes) ? body.nodes : [];
     if (!inputs.length) {
       res.status(400).json({ error: '没有可导入的节点' });
@@ -328,6 +330,32 @@ router.post(
             kind: 'virtual',
           });
         }
+        // 服务子节点：随主机一次性创建，自动挂到该主机下面
+        const children = Array.isArray(input.children) ? input.children : [];
+        children.forEach((child, childIndex) => {
+          const service: TopoNode = {
+            ...sanitizeNode({
+              kind: 'service',
+              status: 'online',
+              ...child,
+              parentId: node.id,
+            }),
+            ip: child.ip?.trim() || node.ip,
+            id: newId('n'),
+            position: {
+              x: node.position.x + 230 + Math.floor(childIndex / 6) * 180,
+              y: node.position.y + (childIndex % 6) * 120,
+            },
+          };
+          current.nodes.push(service);
+          created.push(service);
+          current.edges.push({
+            id: newId('e'),
+            source: node.id,
+            target: service.id,
+            kind: 'virtual',
+          });
+        });
       });
       return created;
     });

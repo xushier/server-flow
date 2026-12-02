@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Loader2, Play, Square, Waypoints } from 'lucide-react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { ChevronDown, Loader2, Play, Square, Waypoints } from 'lucide-react';
 import { api, startScan } from '@/lib/api';
 import { kindMeta } from '@/lib/kinds';
 import { useTopologyStore } from '@/store/useTopologyStore';
@@ -20,7 +20,7 @@ export default function ScanPanel() {
   const bulkAdd = useTopologyStore((state) => state.bulkAdd);
   const saving = useTopologyStore((state) => state.saving);
 
-  const [cidr, setCidr] = useState('192.168.1.0/24');
+  const [cidr, setCidr] = useState('10.10.10.0/24');
   const [portText, setPortText] = useState('');
   const [timeoutMs, setTimeoutMs] = useState(800);
   const [running, setRunning] = useState(false);
@@ -28,6 +28,8 @@ export default function ScanPanel() {
   const [results, setResults] = useState<ScanResult[]>([]);
   const [logs, setLogs] = useState<LogLine[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [addMode, setAddMode] = useState<'host' | 'service'>('host');
   const [parentId, setParentId] = useState('');
   const closer = useRef<null | (() => void)>(null);
   const logRef = useRef<HTMLDivElement>(null);
@@ -36,7 +38,6 @@ export default function ScanPanel() {
     api
       .discoverInfo()
       .then((info) => {
-        setCidr(info.cidr);
         setPortText(info.ports.join(','));
       })
       .catch(() => undefined);
@@ -58,6 +59,7 @@ export default function ScanPanel() {
     if (running) return;
     setResults([]);
     setSelected(new Set());
+    setExpanded(new Set());
     setProgress({ done: 0, total: 0 });
     setLogs([]);
     setRunning(true);
@@ -72,12 +74,15 @@ export default function ScanPanel() {
         onProgress: (done, total) => setProgress({ done, total }),
         onHost: (host) => {
           setResults((prev) => [...prev, host]);
+          const groups = host.serviceGroups ?? [];
+          const serviceText = groups.length
+            ? `${groups
+                .slice(0, 4)
+                .map((group) => group.name)
+                .join(' / ')}${groups.length > 4 ? ` 等 ${groups.length} 个服务` : ''}`
+            : host.openPorts.join('/') || '无开放端口';
           pushLog(
-            `发现 ${host.ip}${host.hostname ? ` · ${host.hostname}` : ''} · ${
-              host.services?.length
-                ? host.services.map((service) => service.name).join(' / ')
-                : host.openPorts.join('/') || '无开放端口'
-            }`,
+            `发现 ${host.ip}${host.hostname ? ` · ${host.hostname}` : ''} · ${serviceText}`,
             'hit',
           );
         },
@@ -100,26 +105,52 @@ export default function ScanPanel() {
     pushLog('已手动停止扫描', 'error');
   };
 
+  const deviceNameOf = (item: ScanResult) =>
+    item.hostname ? item.hostname.split('.')[0] : `host-${item.ip.split('.').pop()}`;
+
+  const portsOf = (item: ScanResult, ports: number[]) =>
+    ports.map((port) => ({
+      port,
+      protocol: 'tcp' as const,
+      service: item.services?.find((service) => service.port === port)?.name,
+    }));
+
+  const groupSummary = (item: ScanResult) => {
+    const groups = item.serviceGroups ?? [];
+    if (!groups.length) return '—';
+    const names = groups.slice(0, 2).map((group) => group.name).join(' · ');
+    return groups.length > 2 ? `${names} +${groups.length - 2}` : names;
+  };
+
   const addSelected = async () => {
     const picked = results.filter((item) => selected.has(item.ip));
     if (!picked.length) return;
-    await bulkAdd(
-      picked.map((item) => ({
-        name: item.hostname ? item.hostname.split('.')[0] : `host-${item.ip.split('.').pop()}`,
+    const inputs = picked.map((item) => {
+      const base = {
+        name: deviceNameOf(item),
         kind: item.guessedKind,
         ip: item.ip,
         mac: item.mac,
         status: 'online' as const,
-        ports: item.openPorts.map((port) => ({
-          port,
-          protocol: 'tcp' as const,
-          service: item.services?.find((service) => service.port === port)?.name,
-        })),
+        ports: portsOf(item, item.openPorts),
         tags: ['自动发现'],
         notes: `扫描发现于 ${new Date().toLocaleString('zh-CN')}`,
-      })),
-      parentId || null,
-    );
+      };
+      if (addMode === 'host') return base;
+      return {
+        ...base,
+        children: (item.serviceGroups ?? []).map((group) => ({
+          name: group.name,
+          kind: group.kind,
+          ip: item.ip,
+          status: 'online' as const,
+          ports: portsOf(item, group.ports),
+          tags: ['自动发现', '服务'],
+          notes: `扫描识别端口：${group.ports.join(', ')}`,
+        })),
+      };
+    });
+    await bulkAdd(inputs, parentId || null);
     setSelected(new Set());
   };
 
@@ -137,7 +168,7 @@ export default function ScanPanel() {
         <div>
           <div className="font-display text-[13px] font-semibold">扫描参数</div>
           <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted)]">
-            ICMP 与 TCP 端口双重探测，屏蔽 ping 的设备也能被发现；结果可直接纳入拓扑。
+            ICMP 与 TCP 端口双重探测，屏蔽 ping 的设备也能被发现；同一 IP 的端口会按服务自动聚合。
           </p>
         </div>
 
@@ -177,6 +208,41 @@ export default function ScanPanel() {
         </label>
 
         <ParentPicker value={parentId} onChange={setParentId} label="新设备归入" />
+
+        <div className="flex flex-col gap-1.5">
+          <span className="label-xs">添加方式</span>
+          <div className="grid grid-cols-2 gap-1">
+            <button
+              type="button"
+              aria-pressed={addMode === 'host'}
+              onClick={() => setAddMode('host')}
+              className={`rounded-[2px] border px-2 py-1.5 font-mono text-[10px] transition-colors ${
+                addMode === 'host'
+                  ? 'border-[var(--amber)] bg-[rgba(var(--amber-rgb),0.1)] text-[var(--amber)]'
+                  : 'border-[var(--line)] text-[var(--muted)] hover:border-[var(--line-strong)]'
+              }`}
+            >
+              合并设备
+            </button>
+            <button
+              type="button"
+              aria-pressed={addMode === 'service'}
+              onClick={() => setAddMode('service')}
+              className={`rounded-[2px] border px-2 py-1.5 font-mono text-[10px] transition-colors ${
+                addMode === 'service'
+                  ? 'border-[var(--amber)] bg-[rgba(var(--amber-rgb),0.1)] text-[var(--amber)]'
+                  : 'border-[var(--line)] text-[var(--muted)] hover:border-[var(--line-strong)]'
+              }`}
+            >
+              按服务拆分
+            </button>
+          </div>
+          <span className="text-[10px] leading-relaxed text-[var(--dim)]">
+            {addMode === 'host'
+              ? '每台主机生成一个节点，所有开放端口记录在该节点上。'
+              : '每台主机生成父节点，每个服务生成独立子节点；多端口服务已自动合并。'}
+          </span>
+        </div>
 
         <div className="mt-1 flex gap-2">
           {running ? (
@@ -272,7 +338,7 @@ export default function ScanPanel() {
                   <th className="px-2 py-2 font-normal">IP</th>
                   <th className="px-2 py-2 font-normal">主机名</th>
                   <th className="px-2 py-2 font-normal">推断类型</th>
-                  <th className="px-2 py-2 font-normal">识别服务</th>
+                  <th className="px-2 py-2 font-normal">服务分组</th>
                   <th className="px-2 py-2 font-normal">开放端口</th>
                   <th className="px-2 py-2 font-normal">MAC</th>
                   <th className="px-2 py-2 font-normal">延迟</th>
@@ -281,55 +347,108 @@ export default function ScanPanel() {
               <tbody>
                 {results.map((item) => {
                   const meta = kindMeta(item.guessedKind);
+                  const groups = item.serviceGroups ?? [];
+                  const isExpanded = expanded.has(item.ip);
                   return (
-                    <tr
-                      key={item.ip}
-                      className="cursor-pointer border-b border-[var(--line-hair)] hover:bg-[var(--hover-bg-soft)]"
-                      onClick={() =>
-                        setSelected((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(item.ip)) next.delete(item.ip);
-                          else next.add(item.ip);
-                          return next;
-                        })
-                      }
-                    >
-                      <td className="px-3 py-2">
-                        <input
-                          type="checkbox"
-                          checked={selected.has(item.ip)}
-                          onChange={() => undefined}
-                          className="h-3 w-3 accent-[var(--amber)]"
-                        />
-                      </td>
-                      <td className="px-2 py-2 font-mono text-[11px] text-[var(--text)]">{item.ip}</td>
-                      <td className="max-w-[160px] truncate px-2 py-2 text-[11px] text-[var(--muted)]">
-                        {item.hostname ?? '—'}
-                      </td>
-                      <td className="px-2 py-2">
-                        <span
-                          className="chip h-[20px] px-1.5 text-[9px]"
-                          style={{ color: meta.color }}
-                          title={meta.label}
-                        >
-                          {meta.short}
-                        </span>
-                      </td>
-                      <td className="max-w-[200px] px-2 py-2 text-[10px] text-[var(--muted)]">
-                        {item.services?.length
-                          ? item.services.map((service) => service.name).join(' · ')
-                          : '—'}
-                      </td>
-                      <td className="px-2 py-2 font-mono text-[10px] text-[var(--muted)]">
-                        {item.openPorts.join(', ') || '—'}
-                      </td>
-                      <td className="px-2 py-2 font-mono text-[10px] text-[var(--dim)]">
-                        {item.mac ?? '—'}
-                      </td>
-                      <td className="px-2 py-2 font-mono text-[10px] text-[var(--dim)]">
-                        {item.latencyMs ? `${item.latencyMs}ms` : '—'}
-                      </td>
-                    </tr>
+                    <Fragment key={item.ip}>
+                      <tr
+                        className="cursor-pointer border-b border-[var(--line-hair)] hover:bg-[var(--hover-bg-soft)]"
+                        onClick={() =>
+                          setSelected((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(item.ip)) next.delete(item.ip);
+                            else next.add(item.ip);
+                            return next;
+                          })
+                        }
+                      >
+                        <td className="px-3 py-2">
+                          <input
+                            type="checkbox"
+                            checked={selected.has(item.ip)}
+                            onChange={() => undefined}
+                            className="h-3 w-3 accent-[var(--amber)]"
+                          />
+                        </td>
+                        <td className="px-2 py-2 font-mono text-[11px] text-[var(--text)]">
+                          {item.ip}
+                        </td>
+                        <td className="max-w-[160px] truncate px-2 py-2 text-[11px] text-[var(--muted)]">
+                          {item.hostname ?? '—'}
+                        </td>
+                        <td className="px-2 py-2">
+                          <span
+                            className="chip h-[20px] px-1.5 text-[9px]"
+                            style={{ color: meta.color }}
+                            title={meta.label}
+                          >
+                            {meta.short}
+                          </span>
+                        </td>
+                        <td className="px-2 py-2 text-[10px] text-[var(--muted)]">
+                          {groups.length ? (
+                            <button
+                              type="button"
+                              className="flex max-w-[200px] items-center gap-1 text-left hover:text-[var(--amber)]"
+                              title="展开服务分组"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setExpanded((prev) => {
+                                  const next = new Set(prev);
+                                  if (next.has(item.ip)) next.delete(item.ip);
+                                  else next.add(item.ip);
+                                  return next;
+                                });
+                              }}
+                            >
+                              <span className="truncate">{groupSummary(item)}</span>
+                              <ChevronDown
+                                size={11}
+                                className={`shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                              />
+                            </button>
+                          ) : (
+                            item.services?.map((service) => service.name).join(' · ') || '—'
+                          )}
+                        </td>
+                        <td className="px-2 py-2 font-mono text-[10px] text-[var(--muted)]">
+                          {item.openPorts.join(', ') || '—'}
+                        </td>
+                        <td className="px-2 py-2 font-mono text-[10px] text-[var(--dim)]">
+                          {item.mac ?? '—'}
+                        </td>
+                        <td className="px-2 py-2 font-mono text-[10px] text-[var(--dim)]">
+                          {item.latencyMs ? `${item.latencyMs}ms` : '—'}
+                        </td>
+                      </tr>
+                      {isExpanded && (
+                        <tr className="border-b border-[var(--line-hair)] bg-[var(--surface-sunken)]">
+                          <td colSpan={8} className="px-3 py-2.5">
+                            {groups.length ? (
+                              <>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {groups.map((group) => (
+                                    <span key={group.id} className="chip h-[22px] px-2 text-[10px]">
+                                      <span className="text-[var(--text)]">{group.name}</span>
+                                      <span className="text-[var(--amber)]">
+                                        :{group.ports.join('/')}
+                                      </span>
+                                    </span>
+                                  ))}
+                                </div>
+                                <div className="mt-1.5 font-mono text-[9px] text-[var(--dim)]">
+                                  共 {groups.length} 个服务 · 选择「按服务拆分」添加时，每个服务会生成该设备下的子节点
+                                </div>
+                              </>
+                            ) : (
+                              <span className="font-mono text-[10px] text-[var(--dim)]">
+                                未发现开放端口，仅通过存活探测识别
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   );
                 })}
               </tbody>

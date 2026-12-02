@@ -9,6 +9,7 @@ import {
   Network,
   Router,
   Server,
+  ServerCog,
   Wifi,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -36,6 +37,7 @@ export const KIND_META: Record<NodeKind, KindMeta> = {
   dockerGroup: { label: 'Docker 分组', short: 'STACK', color: '#7AD78D', icon: Layers, group: 'container' },
   docker: { label: 'Docker 容器', short: 'DOCKER', color: '#8FA3C9', icon: Box, group: 'container' },
   device: { label: '网络设备', short: 'DEVICE', color: '#9AA5A0', icon: Cpu, group: 'edge' },
+  service: { label: '服务', short: 'SVC', color: '#63D3C2', icon: ServerCog, group: 'container' },
 };
 
 export const KIND_OPTIONS: Array<{ value: NodeKind; label: string }> = (

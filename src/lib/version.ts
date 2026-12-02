@@ -16,6 +16,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.2.0',
+    date: '2026-12-02',
+    title: '服务自动聚合与界面可读性优化',
+    notes: [
+      '扫描范围默认改为 10.10.10.0/24',
+      '扫描结果按服务指纹自动聚合：PVE、Synology、Jellyfin / Emby、Home Assistant、Docker API、SMB 等多端口服务合并为一组，其余端口各自成为独立服务',
+      '发现结果可展开查看全部服务分组；新增「合并设备」与「按服务拆分」两种添加方式，拆分时每个服务生成该设备下的子节点',
+      '新增「服务」节点类型；服务子节点不再重复参与在线探测',
+      '全局提高文字对比度并放大过小字号，改善 9–11px 文本的可读性',
+    ],
+  },
+  {
     version: '1.1.1',
     date: '2026-12-02',
     title: '扫描与反代编辑修复',

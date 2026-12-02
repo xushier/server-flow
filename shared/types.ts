@@ -9,7 +9,8 @@ export type NodeKind =
   | 'dockerGroup'
   | 'docker'
   | 'nas'
-  | 'device';
+  | 'device'
+  | 'service';
 
 export type NodeStatus = 'online' | 'offline' | 'unknown';
 
@@ -108,6 +109,14 @@ export interface DetectedService {
   name: string;
 }
 
+/** 扫描结果中的服务分组：多端口服务会合并为一组，例如 PVE 的 8006+3128 */
+export interface ServiceGroup {
+  id: string;
+  name: string;
+  ports: number[];
+  kind: NodeKind;
+}
+
 export interface ScanResult {
   ip: string;
   alive: boolean;
@@ -115,8 +124,15 @@ export interface ScanResult {
   mac?: string;
   openPorts: number[];
   services?: DetectedService[];
+  /** 按服务指纹自动聚合后的服务列表 */
+  serviceGroups?: ServiceGroup[];
   guessedKind: NodeKind;
   latencyMs?: number;
+}
+
+/** 批量添加节点：children 会作为该节点的服务子节点一起创建 */
+export interface BulkNodeInput extends Partial<TopoNode> {
+  children?: Partial<TopoNode>[];
 }
 
 export interface PveGuest {
@@ -212,6 +228,7 @@ export const KIND_LABELS: Record<NodeKind, string> = {
   docker: 'Docker 容器',
   nas: '存储',
   device: '设备',
+  service: '服务',
 };
 
 /** 可上架到机柜的硬件类型 */
@@ -229,4 +246,5 @@ export const KIND_ORDER: NodeKind[] = [
   'dockerGroup',
   'docker',
   'device',
+  'service',
 ];

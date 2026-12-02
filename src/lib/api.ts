@@ -1,4 +1,5 @@
 import type {
+  BulkNodeInput,
   DockerDiscoveryResult,
   ParsedImportItem,
   ProxyImportItem,
@@ -106,7 +107,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(node),
     }),
-  bulkAddNodes: (nodes: Partial<TopoNode>[], parentId?: string | null) =>
+  bulkAddNodes: (nodes: BulkNodeInput[], parentId?: string | null) =>
     request<{ nodes: TopoNode[]; topology: TopologyPayload }>('/api/nodes/bulk', {
       method: 'POST',
       body: JSON.stringify({ nodes, parentId }),

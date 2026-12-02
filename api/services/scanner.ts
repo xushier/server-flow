@@ -2,7 +2,7 @@ import { execFile } from 'child_process';
 import net from 'net';
 import dns from 'dns';
 import os from 'os';
-import type { DetectedService, NodeKind, ScanResult } from '../../shared/types.js';
+import type { DetectedService, NodeKind, ScanResult, ServiceGroup } from '../../shared/types.js';
 
 const isWin = process.platform === 'win32';
 const CONCURRENCY = Number(process.env.SCAN_CONCURRENCY || 32);
@@ -106,6 +106,65 @@ export function detectServices(openPorts: number[]): DetectedService[] {
   return openPorts
     .filter((port) => PORT_SERVICE_MAP.has(port))
     .map((port) => ({ port, name: PORT_SERVICE_MAP.get(port) as string }));
+}
+
+interface ServiceSignature {
+  id: string;
+  name: string;
+  /** 任一触发端口开放即视为该服务存在 */
+  triggers: number[];
+  /** 触发成功后，这些端口中已开放的一并归入该服务 */
+  members: number[];
+  kind: NodeKind;
+}
+
+/**
+ * 常见多端口服务指纹：同一服务的多个端口会被聚合到一组。
+ * 未命中的端口各自成为一个服务，避免把整台主机当成一条服务。
+ */
+const SERVICE_SIGNATURES: ServiceSignature[] = [
+  { id: 'pve', name: 'Proxmox VE', triggers: [8006], members: [8006, 3128], kind: 'host' },
+  { id: 'synology', name: 'Synology DSM', triggers: [5000, 5001], members: [5000, 5001], kind: 'nas' },
+  { id: 'fnos', name: 'FnOS', triggers: [5666], members: [5666], kind: 'nas' },
+  {
+    id: 'jellyfin',
+    name: 'Jellyfin / Emby',
+    triggers: [8096, 8920],
+    members: [8096, 8920, 7359, 1900],
+    kind: 'service',
+  },
+  { id: 'plex', name: 'Plex', triggers: [32400], members: [32400, 3005, 8324, 32469], kind: 'service' },
+  { id: 'home-assistant', name: 'Home Assistant', triggers: [8123], members: [8123, 21064], kind: 'service' },
+  { id: 'docker-api', name: 'Docker API', triggers: [2375, 2376], members: [2375, 2376], kind: 'service' },
+  { id: 'swarm', name: 'Docker Swarm', triggers: [2377], members: [2377, 7946, 4789], kind: 'service' },
+  { id: 'k8s', name: 'Kubernetes', triggers: [6443], members: [6443, 10250], kind: 'service' },
+  { id: 'portainer', name: 'Portainer', triggers: [9000, 9443], members: [9000, 9443], kind: 'service' },
+  { id: 'smb', name: 'SMB 文件共享', triggers: [139, 445], members: [139, 445], kind: 'service' },
+];
+
+/** 把开放端口聚合成服务：已知多端口服务合并，其余端口各自成为独立服务 */
+export function groupServices(openPorts: number[]): ServiceGroup[] {
+  const remaining = new Set(openPorts);
+  const groups: ServiceGroup[] = [];
+
+  for (const signature of SERVICE_SIGNATURES) {
+    if (!signature.triggers.some((port) => remaining.has(port))) continue;
+    const ports = signature.members.filter((port) => remaining.has(port));
+    if (!ports.length) continue;
+    ports.forEach((port) => remaining.delete(port));
+    groups.push({ id: signature.id, name: signature.name, ports, kind: signature.kind });
+  }
+
+  for (const port of Array.from(remaining).sort((a, b) => a - b)) {
+    groups.push({
+      id: `port-${port}`,
+      name: PORT_SERVICE_MAP.get(port) ?? `端口 ${port}`,
+      ports: [port],
+      kind: 'service',
+    });
+  }
+
+  return groups.sort((a, b) => a.ports[0] - b.ports[0]);
 }
 
 export function guessKind(openPorts: number[]): NodeKind {
@@ -293,6 +352,7 @@ export async function scanNetwork(options: ScanOptions): Promise<ScanResult[]> {
           hostname,
           openPorts: probe.openPorts,
           services: detectServices(probe.openPorts),
+          serviceGroups: groupServices(probe.openPorts),
           guessedKind: guessKind(probe.openPorts),
           latencyMs: probe.latencyMs,
         };

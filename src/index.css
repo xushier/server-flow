@@ -13,8 +13,8 @@
   --line: #232926;
   --line-strong: #333b36;
   --text: #e6eae5;
-  --muted: #8c968e;
-  --dim: #5e6961;
+  --muted: #a9b3ab;
+  --dim: #828d85;
   --amber: #f2a93b;
   --amber-rgb: 242, 169, 59;
   --amber-hover: #ffbc55;
@@ -70,8 +70,8 @@
   --line: #d8ded5;
   --line-strong: #b9c2b7;
   --text: #1b211c;
-  --muted: #59655b;
-  --dim: #85908a;
+  --muted: #4d5950;
+  --dim: #6c776f;
   --green: #2f9e4f;
   --red: #c94f38;
   --blue: #3579c4;
@@ -170,9 +170,9 @@ body {
 
   .label-xs {
     font-family: var(--font-mono);
-    font-size: 10px;
-    line-height: 1.2;
-    letter-spacing: 0.16em;
+    font-size: 11px;
+    line-height: 1.3;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--dim);
   }
@@ -188,7 +188,7 @@ body {
     border-radius: 2px;
     background: var(--panel-2);
     color: var(--text);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 500;
     letter-spacing: 0.02em;
     transition: all 160ms ease;
@@ -242,7 +242,7 @@ body {
     border-radius: 2px;
     background: var(--surface-input);
     color: var(--text);
-    font-size: 12px;
+    font-size: 13px;
     font-family: var(--font-mono);
     outline: none;
     transition: border-color 150ms ease, box-shadow 150ms ease;
@@ -273,8 +273,8 @@ body {
     border: 1px solid var(--line);
     border-radius: 2px;
     font-family: var(--font-mono);
-    font-size: 10px;
-    letter-spacing: 0.06em;
+    font-size: 11px;
+    letter-spacing: 0.04em;
     color: var(--muted);
     background: var(--surface-fill);
   }
@@ -284,12 +284,12 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    height: 15px;
+    height: 16px;
     padding: 0 5px;
     border: 1px solid var(--line);
     border-radius: 2px;
     font-family: var(--font-mono);
-    font-size: 8.5px;
+    font-size: 9.5px;
     line-height: 1;
     letter-spacing: 0.02em;
     white-space: nowrap;
@@ -422,7 +422,7 @@ body {
 }
 .react-flow__edge-text {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 10px;
   fill: var(--muted);
 }
 .react-flow__edge-textbg {
@@ -490,10 +490,24 @@ body {
 /* 滚动日志 */
 .scan-log {
   font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 1.75;
+  font-size: 12px;
+  line-height: 1.8;
 }
 
 .scan-log > div {
   animation: fade-up 220ms ease both;
+}
+
+/* ---------- 可读性：整体抬升过小字号 ---------- */
+.text-\[8px\] {
+  font-size: 9.5px;
+}
+.text-\[9px\] {
+  font-size: 10.5px;
+}
+.text-\[10px\] {
+  font-size: 11.5px;
+}
+.text-\[11px\] {
+  font-size: 12.5px;
 }
