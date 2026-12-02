@@ -142,8 +142,16 @@ export default function ScanPanel() {
         </div>
 
         <label className="flex flex-col gap-1.5">
-          <span className="label-xs">网段 CIDR</span>
-          <input value={cidr} onChange={(event) => setCidr(event.target.value)} className="field" />
+          <span className="label-xs">扫描范围（CIDR / 单个 IP）</span>
+          <input
+            value={cidr}
+            onChange={(event) => setCidr(event.target.value)}
+            placeholder="192.168.1.0/24 或 192.168.1.10"
+            className="field"
+          />
+          <span className="text-[10px] leading-relaxed text-[var(--dim)]">
+            只填 IP 时按单机扫描；扫描网段需带掩码，如 192.168.1.0/24。
+          </span>
         </label>
 
         <label className="flex flex-col gap-1.5">

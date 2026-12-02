@@ -16,6 +16,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.1.1',
+    date: '2026-12-02',
+    title: '扫描与反代编辑修复',
+    notes: [
+      '局域网发现支持直接填写单个 IP（自动按 /32 处理），CIDR 网段扫描保持不变',
+      '修复反向代理 URL 每输入一个字符就失去焦点的问题',
+      '反向代理 URL 可独立设置协议与端口，粘贴完整 URL 会自动解析协议、主机和端口',
+      '修复力导向 / 分栏布局拖动卡片后节点消失的问题，并过滤非法坐标',
+    ],
+  },
+  {
     version: '1.1.0',
     date: '2026-12-02',
     title: '服务识别与在线状态自动探测',

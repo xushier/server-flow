@@ -47,14 +47,16 @@ export function parsePortSpec(raw: string): number[] {
 }
 
 export function parseCidr(cidr: string): { base: string; ips: string[] } {
-  const [addr, maskRaw] = cidr.trim().split('/');
-  const mask = Number(maskRaw ?? 24);
+  const trimmed = cidr.trim();
+  const [addr, maskRaw] = trimmed.split('/');
+  // 未写掩码时按单机 /32 处理；扫描网段请显式写 /24 等掩码
+  const mask = maskRaw === undefined || maskRaw === '' ? 32 : Number(maskRaw);
   const octets = addr.split('.').map(Number);
   if (octets.length !== 4 || octets.some((n) => Number.isNaN(n) || n < 0 || n > 255)) {
-    throw new Error('网段格式不正确，示例：192.168.1.0/24，单机扫描用 192.168.1.10/32');
+    throw new Error('地址格式不正确，示例：192.168.1.0/24 或单个 IP 192.168.1.10');
   }
   if (!Number.isInteger(mask) || mask < 16 || (mask > 30 && mask !== 32)) {
-    throw new Error('仅支持 /16 ~ /30 的网段（单机使用 /32）');
+    throw new Error('仅支持 /16 ~ /30 的网段（单机使用 /32 或直接填写 IP）');
   }
   if (mask === 32) return { base: addr, ips: [addr] };
   const ipToInt = (o: number[]) => ((o[0] << 24) | (o[1] << 16) | (o[2] << 8) | o[3]) >>> 0;

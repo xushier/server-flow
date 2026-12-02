@@ -22,8 +22,12 @@ export interface PortEntry {
 
 export interface ProxyRule {
   domain: string;
+  /** 对外访问地址的协议与端口，可与内网目标不同 */
+  urlScheme?: 'http' | 'https';
+  urlPort?: number;
   targetIp: string;
   targetPort: number;
+  /** 内网目标服务协议 */
   scheme?: 'http' | 'https';
   provider?: string;
   enabled?: boolean;

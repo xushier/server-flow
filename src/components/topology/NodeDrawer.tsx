@@ -6,7 +6,7 @@ import { useTopologyStore } from '@/store/useTopologyStore';
 import type { NodeLocation, TopoNode } from '../../../shared/types';
 import { isRackable, locationLabel, resolveNodeLocation } from '@/utils/racks';
 import PortsEditor from './drawer/PortsEditor';
-import ProxiesEditor from './drawer/ProxiesEditor';
+import ProxiesEditor, { proxyUrlOf } from './drawer/ProxiesEditor';
 import ChildList from './drawer/ChildList';
 
 interface NodeDrawerProps {
@@ -106,8 +106,8 @@ export default function NodeDrawer({ node, onClose }: NodeDrawerProps) {
     ...(draft.proxies ?? [])
       .filter((proxy) => proxy.domain)
       .map((proxy) => ({
-        label: `${proxy.scheme ?? 'https'}://${proxy.domain}`,
-        href: `${proxy.scheme ?? 'https'}://${proxy.domain}`,
+        label: proxyUrlOf(proxy),
+        href: proxyUrlOf(proxy),
       })),
   ];
 

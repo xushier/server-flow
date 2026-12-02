@@ -42,12 +42,22 @@ const POSITION_SNAP = 20;
 
 type ManualPositions = Record<string, { x: number; y: number }>;
 
+function isFinitePosition(position?: { x: number; y: number } | null): position is {
+  x: number;
+  y: number;
+} {
+  return !!position && Number.isFinite(position.x) && Number.isFinite(position.y);
+}
+
 function readManualPositions(): ManualPositions {
   try {
     const raw = window.localStorage.getItem(MANUAL_POSITION_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as ManualPositions;
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    if (!parsed || typeof parsed !== 'object') return {};
+    return Object.fromEntries(
+      Object.entries(parsed).filter(([, position]) => isFinitePosition(position)),
+    );
   } catch {
     return {};
   }
@@ -260,7 +270,7 @@ export default function TopologyCanvas({
     if (layoutMode === 'tree') return base;
     return base.map((node) => {
       const manual = manualPositions[`${layoutMode}:${node.id}`];
-      return manual ? { ...node, position: manual } : node;
+      return manual && isFinitePosition(manual) ? { ...node, position: manual } : node;
     });
   }, [rackView, rackNodes, visibleNodes, derivedPositions, layoutMode, manualPositions]);
 
@@ -411,7 +421,7 @@ export default function TopologyCanvas({
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
       changes.forEach((change) => {
-        if (change.type !== 'position' || !change.position) return;
+        if (change.type !== 'position' || !isFinitePosition(change.position)) return;
         if (rackView && rackBase) {
           const band = rackBase.bands.find((item) => item.id === change.id);
           if (band) {
@@ -468,6 +478,7 @@ export default function TopologyCanvas({
         if (node.type === 'rackBand') lastBandDragRef.current = Date.now();
         return;
       }
+      if (!isFinitePosition(node.position)) return;
       const current =
         positionedNodes.find((item) => item.id === node.id)?.position ?? node.position;
       const snap = (value: number) => Math.round(value / POSITION_SNAP) * POSITION_SNAP;
@@ -542,7 +553,6 @@ export default function TopologyCanvas({
         nodesDraggable
         nodesConnectable={!rackView}
         nodeDragThreshold={3}
-        onlyRenderVisibleElements
         deleteKeyCode={rackView ? null : 'Backspace'}
         onNodesChange={onNodesChange}
         onNodeClick={handleNodeClick}
