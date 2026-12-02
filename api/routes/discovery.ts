@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { DEFAULT_PORTS, guessLocalCidr, scanNetwork } from '../services/scanner.js';
+import { DEFAULT_PORTS, guessLocalCidr, parsePortSpec, scanNetwork } from '../services/scanner.js';
 import { fetchPveInventory } from '../services/pve.js';
 import { fetchDockerInventory } from '../services/docker.js';
 import { fetchSshInventory } from '../services/ssh.js';
@@ -14,14 +14,8 @@ router.get('/discover/info', (_req: Request, res: Response) => {
 
 /** SSE：实时返回扫描进度与命中的主机 */
 router.get('/discover/scan', async (req: Request, res: Response) => {
-  const cidr = String(req.query.cidr || '');
+  const cidr = String(req.query.cidr || '').trim();
   const portsParam = String(req.query.ports || '');
-  const ports = portsParam
-    ? portsParam
-        .split(',')
-        .map((item) => Number(item.trim()))
-        .filter((item) => Number.isInteger(item) && item > 0 && item < 65536)
-    : DEFAULT_PORTS;
   const timeoutMs = Number(req.query.timeout || 800);
 
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -40,11 +34,13 @@ router.get('/discover/scan', async (req: Request, res: Response) => {
   };
 
   try {
+    const ports = parsePortSpec(portsParam);
     send('start', { cidr, ports, timeoutMs });
     const results = await scanNetwork({
       cidr,
       ports,
       timeoutMs,
+      shouldStop: () => closed,
       onProgress: (done, total, result) => {
         if (result) send('host', result);
         send('progress', { done, total });

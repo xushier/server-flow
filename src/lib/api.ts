@@ -213,9 +213,9 @@ export interface ScanRun {
   error?: string;
 }
 
-/** 通过 SSE 启动一次网段扫描 */
+/** 通过 SSE 启动一次网段扫描，ports 支持 `22,80,443` 与 `8000-8100`、`all` 等写法 */
 export function startScan(
-  params: { cidr: string; ports?: number[]; timeout?: number },
+  params: { cidr: string; ports?: string; timeout?: number },
   handlers: {
     onProgress?: (done: number, total: number) => void;
     onHost?: (host: import('../../shared/types').ScanResult) => void;
@@ -225,7 +225,7 @@ export function startScan(
 ): () => void {
   const query = new URLSearchParams({
     cidr: params.cidr,
-    ports: (params.ports ?? []).join(','),
+    ports: params.ports ?? '',
     timeout: String(params.timeout ?? 800),
   });
   const source = new EventSource(`/api/discover/scan?${query.toString()}`);

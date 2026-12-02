@@ -28,7 +28,7 @@ docker compose up -d
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `SERVERFLOW_IMAGE` | `ghcr.io/xushier/server-flow:latest` | 镜像地址，可指定版本标签 `v1.0.0` |
+| `SERVERFLOW_IMAGE` | `ghcr.io/xushier/server-flow:latest` | 镜像地址，可指定版本标签 `v1.0.1` |
 | `SERVERFLOW_PORT` | `3001` | 宿主机端口 |
 | `TZ` | `Asia/Shanghai` | 时区 |
 | `ADMIN_PASSWORD` | `admin123` | 首次启动时创建 admin 的密码 |
@@ -40,6 +40,12 @@ docker compose up -d
 - `latest`
 - `v1.0.0`
 - `1.0.0`
+
+## 局域网扫描
+
+- 存活判断同时使用 ICMP 与 TCP 端口探测，屏蔽 ping 的设备只要有开放端口也能被发现。
+- 探测端口支持逗号与连续范围混写：`22,80,443,8000-8100`；`all` 表示 `1-65535`，建议配合 `/32` 单机扫描。
+- 本地直连运行时还会用系统 ARP 表补充同网段设备；容器桥接网络下依赖开放端口发现。
 
 ## 版本管理
 

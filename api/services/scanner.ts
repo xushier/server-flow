@@ -6,19 +6,57 @@ import type { NodeKind, ScanResult } from '../../shared/types.js';
 
 const isWin = process.platform === 'win32';
 const CONCURRENCY = Number(process.env.SCAN_CONCURRENCY || 32);
+const PORT_CONCURRENCY = Number(process.env.SCAN_PORT_CONCURRENCY || 64);
+const MAX_PROBES = Number(process.env.SCAN_MAX_PROBES || 500000);
 
 export const DEFAULT_PORTS = [22, 53, 80, 443, 5000, 5001, 5244, 5666, 8006, 8080, 8123, 9000];
+
+/** 解析端口表达式：支持 22,80,443 与 8000-8100 混写，all 表示 1-65535 */
+export function parsePortSpec(raw: string): number[] {
+  const text = raw.trim().toLowerCase();
+  if (!text) return DEFAULT_PORTS;
+  if (text === 'all' || text === '1-65535') {
+    return Array.from({ length: 65535 }, (_, index) => index + 1);
+  }
+  const ports = new Set<number>();
+  const add = (port: number, token: string) => {
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error(`端口超出 1-65535：${token}`);
+    }
+    ports.add(port);
+  };
+  for (const token of text.split(/[,，\s]+/)) {
+    if (!token) continue;
+    const range = token.match(/^(\d+)-(\d+)$/);
+    if (range) {
+      const start = Number(range[1]);
+      const end = Number(range[2]);
+      if (start > end) throw new Error(`端口范围起点大于终点：${token}`);
+      add(start, token);
+      add(end, token);
+      for (let port = start + 1; port < end; port += 1) ports.add(port);
+      continue;
+    }
+    if (/^\d+$/.test(token)) {
+      add(Number(token), token);
+      continue;
+    }
+    throw new Error(`无法识别的端口写法：${token}`);
+  }
+  return Array.from(ports).sort((a, b) => a - b);
+}
 
 export function parseCidr(cidr: string): { base: string; ips: string[] } {
   const [addr, maskRaw] = cidr.trim().split('/');
   const mask = Number(maskRaw ?? 24);
   const octets = addr.split('.').map(Number);
   if (octets.length !== 4 || octets.some((n) => Number.isNaN(n) || n < 0 || n > 255)) {
-    throw new Error('网段格式不正确，示例：192.168.1.0/24');
+    throw new Error('网段格式不正确，示例：192.168.1.0/24，单机扫描用 192.168.1.10/32');
   }
-  if (!Number.isInteger(mask) || mask < 16 || mask > 30) {
-    throw new Error('仅支持 /16 ~ /30 的网段');
+  if (!Number.isInteger(mask) || mask < 16 || (mask > 30 && mask !== 32)) {
+    throw new Error('仅支持 /16 ~ /30 的网段（单机使用 /32）');
   }
+  if (mask === 32) return { base: addr, ips: [addr] };
   const ipToInt = (o: number[]) => ((o[0] << 24) | (o[1] << 16) | (o[2] << 8) | o[3]) >>> 0;
   const intToIp = (n: number) =>
     [24, 16, 8, 0].map((s) => Math.floor(n / 2 ** s) % 256).join('.');
@@ -75,11 +113,43 @@ function probePort(ip: string, port: number, timeoutMs = 450): Promise<boolean> 
 
 function reverseName(ip: string): Promise<string | undefined> {
   return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve(undefined);
+    }, 1000);
     dns.reverse(ip, (err, hostnames) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
       if (err || !hostnames?.length) return resolve(undefined);
       resolve(hostnames[0]);
     });
   });
+}
+
+/** 单机端口探测，受 PORT_CONCURRENCY 限制，避免全端口扫描瞬间建立过多连接 */
+async function probePorts(
+  ip: string,
+  ports: number[],
+  timeoutMs: number,
+  shouldStop?: () => boolean,
+): Promise<number[]> {
+  const open: number[] = [];
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < ports.length) {
+      if (shouldStop?.()) return;
+      const index = cursor;
+      cursor += 1;
+      if (await probePort(ip, ports[index], timeoutMs)) open.push(ports[index]);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(PORT_CONCURRENCY, ports.length) }, () => worker()),
+  );
+  return open.sort((a, b) => a - b);
 }
 
 /** 读取系统 ARP 表，得到 ip -> mac 映射 */
@@ -126,27 +196,38 @@ interface ScanOptions {
   cidr: string;
   ports?: number[];
   timeoutMs?: number;
+  shouldStop?: () => boolean;
   onProgress?: (done: number, total: number, result?: ScanResult) => void;
 }
 
 export async function scanNetwork(options: ScanOptions): Promise<ScanResult[]> {
   const { ips } = parseCidr(options.cidr);
-  const ports = options.ports?.length ? options.ports : DEFAULT_PORTS;
+  const ports = Array.from(new Set(options.ports?.length ? options.ports : DEFAULT_PORTS)).sort(
+    (a, b) => a - b,
+  );
   const timeoutMs = Math.min(Math.max(options.timeoutMs ?? 800, 200), 3000);
+  if (ips.length * ports.length > MAX_PROBES) {
+    throw new Error(
+      `扫描规模过大（${ips.length} 台主机 × ${ports.length} 个端口），请缩小网段或端口范围`,
+    );
+  }
   const results: ScanResult[] = [];
   let cursor = 0;
   let done = 0;
 
   const worker = async () => {
     while (cursor < ips.length) {
+      if (options.shouldStop?.()) return;
       const current = cursor;
       cursor += 1;
       const ip = ips[current];
-      const latency = await pingHost(ip, timeoutMs);
+      // ICMP 与 TCP 并行探测：屏蔽 ICMP 的设备也能通过开放端口被发现
+      const [latency, openPorts] = await Promise.all([
+        pingHost(ip, timeoutMs),
+        probePorts(ip, ports, Math.min(timeoutMs, 450), options.shouldStop),
+      ]);
       done += 1;
-      if (latency !== null) {
-        const openFlags = await Promise.all(ports.map((port) => probePort(ip, port)));
-        const openPorts = ports.filter((_, index) => openFlags[index]);
+      if (latency !== null || openPorts.length > 0) {
         const hostname = await reverseName(ip);
         const result: ScanResult = {
           ip,
@@ -154,7 +235,7 @@ export async function scanNetwork(options: ScanOptions): Promise<ScanResult[]> {
           hostname,
           openPorts,
           guessedKind: guessKind(openPorts),
-          latencyMs: latency,
+          latencyMs: latency ?? undefined,
         };
         results.push(result);
         options.onProgress?.(done, ips.length, result);
@@ -166,7 +247,14 @@ export async function scanNetwork(options: ScanOptions): Promise<ScanResult[]> {
 
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, ips.length) }, () => worker()));
 
+  // ARP 表兜底：同网段内屏蔽 ICMP 且探测端口恰好未开放的设备仍可识别为在线
   const arp = await readArpTable();
+  const found = new Set(results.map((item) => item.ip));
+  for (const ip of ips) {
+    const mac = arp[ip];
+    if (!mac || found.has(ip) || mac === 'FF:FF:FF:FF:FF:FF') continue;
+    results.push({ ip, alive: true, mac, openPorts: [], guessedKind: 'device' });
+  }
   for (const item of results) {
     if (arp[item.ip]) item.mac = arp[item.ip];
   }

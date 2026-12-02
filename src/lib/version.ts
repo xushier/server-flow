@@ -16,6 +16,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.1',
+    date: '2026-12-02',
+    title: '局域网扫描增强',
+    notes: [
+      '主机存活改为 ICMP 与 TCP 端口并行判断，屏蔽 ping 的设备也能被发现',
+      '扫描结束时通过 ARP 表补充同网段在线设备',
+      '探测端口支持连续范围（如 8000-8100）与 all（1-65535），并支持 /32 单机扫描',
+      '增加扫描规模上限校验，停止扫描会立即中止探测任务',
+    ],
+  },
+  {
     version: '1.0.0',
     date: '2026-12-02',
     title: '首个多架构发布',

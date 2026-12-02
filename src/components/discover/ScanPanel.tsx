@@ -61,14 +61,11 @@ export default function ScanPanel() {
     setProgress({ done: 0, total: 0 });
     setLogs([]);
     setRunning(true);
-    pushLog(`开始扫描 ${cidr}，端口 ${portText || '默认'}`);
+    pushLog(`开始扫描 ${cidr}，端口 ${portText.trim() || '默认'}`);
     closer.current = startScan(
       {
         cidr,
-        ports: portText
-          .split(',')
-          .map((item) => Number(item.trim()))
-          .filter((item) => Number.isInteger(item) && item > 0),
+        ports: portText.trim(),
         timeout: timeoutMs,
       },
       {
@@ -134,7 +131,7 @@ export default function ScanPanel() {
         <div>
           <div className="font-display text-[13px] font-semibold">扫描参数</div>
           <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted)]">
-            对本机所在网段做 ICMP 探测与 TCP 端口验证，结果可直接纳入拓扑。
+            ICMP 与 TCP 端口双重探测，屏蔽 ping 的设备也能被发现；结果可直接纳入拓扑。
           </p>
         </div>
 
@@ -144,13 +141,16 @@ export default function ScanPanel() {
         </label>
 
         <label className="flex flex-col gap-1.5">
-          <span className="label-xs">探测端口（逗号分隔）</span>
+          <span className="label-xs">探测端口（逗号 / 范围）</span>
           <input
             value={portText}
             onChange={(event) => setPortText(event.target.value)}
-            placeholder="22,80,443,8006"
+            placeholder="22,80,443,8000-8100 或 all"
             className="field"
           />
+          <span className="text-[10px] leading-relaxed text-[var(--dim)]">
+            8000-8100 表示连续范围，all 表示 1-65535；全端口建议配合 /32 单机扫描。
+          </span>
         </label>
 
         <label className="flex flex-col gap-1.5">
