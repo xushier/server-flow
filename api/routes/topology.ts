@@ -2,12 +2,14 @@ import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import type {
   NodeLocation,
+  NodeStatus,
   Rack,
   Room,
   TopoEdge,
   TopoNode,
   TopologyPayload,
 } from '../../shared/types.js';
+import { DEFAULT_PORTS, probeHost } from '../services/scanner.js';
 import { mutate, readTopology } from '../services/store.js';
 
 const router = Router();
@@ -115,6 +117,52 @@ router.get(
   '/topology',
   route(async (_req, res) => {
     res.json(await readTopology());
+  }),
+);
+
+/** 探测所有已建模 IP 的节点，回写在线 / 离线状态 */
+router.post(
+  '/probe',
+  route(async (_req, res) => {
+    const current = await readTopology();
+    const isIpv4 = (value: string) =>
+      /^(\d{1,3}\.){3}\d{1,3}$/.test(value) && value.split('.').every((part) => Number(part) <= 255);
+    const targets = current.nodes.filter(
+      (node) => !!node.ip && node.kind !== 'dockerGroup' && isIpv4(node.ip),
+    );
+    const statusMap = new Map<string, NodeStatus>();
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < targets.length) {
+        const node = targets[cursor];
+        cursor += 1;
+        const ports = Array.from(
+          new Set([...(node.ports ?? []).map((item) => item.port), ...DEFAULT_PORTS]),
+        );
+        const probe = await probeHost(node.ip as string, ports);
+        statusMap.set(node.id, probe.alive ? 'online' : 'offline');
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(8, targets.length) }, () => worker()),
+    );
+    if (statusMap.size) {
+      const lastProbe = new Date().toISOString();
+      await mutate((draft) => {
+        for (const node of draft.nodes) {
+          const status = statusMap.get(node.id);
+          if (!status) continue;
+          node.status = status;
+          node.meta = { ...(node.meta ?? {}), lastProbe };
+        }
+      });
+    }
+    const topology = await readTopology();
+    res.json({
+      topology,
+      checked: statusMap.size,
+      online: Array.from(statusMap.values()).filter((status) => status === 'online').length,
+    });
   }),
 );
 

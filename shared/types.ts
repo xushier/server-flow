@@ -99,12 +99,18 @@ export interface TopologyPayload {
   updatedAt: string;
 }
 
+export interface DetectedService {
+  port: number;
+  name: string;
+}
+
 export interface ScanResult {
   ip: string;
   alive: boolean;
   hostname?: string;
   mac?: string;
   openPorts: number[];
+  services?: DetectedService[];
   guessedKind: NodeKind;
   latencyMs?: number;
 }

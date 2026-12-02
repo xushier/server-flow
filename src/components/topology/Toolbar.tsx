@@ -1,4 +1,4 @@
-import { Eraser, LayoutGrid, Maximize2, Plus, Search, Server, Zap } from 'lucide-react';
+import { Eraser, LayoutGrid, Loader2, Maximize2, Plus, Radar, Search, Server, Zap } from 'lucide-react';
 import type { KindGroup } from '@/lib/kinds';
 import { LAYOUT_OPTIONS, type LayoutMode } from '@/utils/topologyLayouts';
 
@@ -18,6 +18,8 @@ interface ToolbarProps {
   onToggleRackView: () => void;
   layoutMode: LayoutMode;
   onLayoutModeChange: (mode: LayoutMode) => void;
+  onProbe: () => void;
+  probing: boolean;
 }
 
 const GROUPS: Array<{ key: KindGroup; label: string }> = [
@@ -42,6 +44,8 @@ export default function Toolbar({
   onToggleRackView,
   layoutMode,
   onLayoutModeChange,
+  onProbe,
+  probing,
 }: ToolbarProps) {
   const activeMode = LAYOUT_OPTIONS.find((option) => option.value === layoutMode);
   return (
@@ -136,6 +140,20 @@ export default function Toolbar({
       </span>
 
       <div className="ml-auto flex shrink-0 items-center gap-2 xl:ml-0">
+        <button
+          type="button"
+          className="btn btn-ghost h-[30px] px-2 xl:px-3"
+          onClick={onProbe}
+          disabled={probing}
+          title="探测所有带 IP 节点的在线状态（每 60 秒自动执行）"
+        >
+          {probing ? (
+            <Loader2 size={13} className="animate-spin" />
+          ) : (
+            <Radar size={13} />
+          )}
+          <span className="hidden xl:inline">{probing ? '探测中' : '在线探测'}</span>
+        </button>
         <button
           type="button"
           className={`btn h-[30px] px-2 xl:px-3 ${

@@ -74,7 +74,9 @@ export default function ScanPanel() {
           setResults((prev) => [...prev, host]);
           pushLog(
             `发现 ${host.ip}${host.hostname ? ` · ${host.hostname}` : ''} · ${
-              host.openPorts.join('/') || '无开放端口'
+              host.services?.length
+                ? host.services.map((service) => service.name).join(' / ')
+                : host.openPorts.join('/') || '无开放端口'
             }`,
             'hit',
           );
@@ -108,7 +110,11 @@ export default function ScanPanel() {
         ip: item.ip,
         mac: item.mac,
         status: 'online' as const,
-        ports: item.openPorts.map((port) => ({ port, protocol: 'tcp' as const })),
+        ports: item.openPorts.map((port) => ({
+          port,
+          protocol: 'tcp' as const,
+          service: item.services?.find((service) => service.port === port)?.name,
+        })),
         tags: ['自动发现'],
         notes: `扫描发现于 ${new Date().toLocaleString('zh-CN')}`,
       })),
@@ -251,13 +257,14 @@ export default function ScanPanel() {
           </div>
 
           <div className="max-h-[300px] overflow-auto">
-            <table className="w-full min-w-[720px] border-collapse text-left">
+            <table className="w-full min-w-[860px] border-collapse text-left">
               <thead className="sticky top-0 bg-[var(--panel-2)] font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--dim)]">
                 <tr>
                   <th className="w-9 px-3 py-2" />
                   <th className="px-2 py-2 font-normal">IP</th>
                   <th className="px-2 py-2 font-normal">主机名</th>
                   <th className="px-2 py-2 font-normal">推断类型</th>
+                  <th className="px-2 py-2 font-normal">识别服务</th>
                   <th className="px-2 py-2 font-normal">开放端口</th>
                   <th className="px-2 py-2 font-normal">MAC</th>
                   <th className="px-2 py-2 font-normal">延迟</th>
@@ -292,9 +299,18 @@ export default function ScanPanel() {
                         {item.hostname ?? '—'}
                       </td>
                       <td className="px-2 py-2">
-                        <span className="chip h-[20px] px-1.5 text-[9px]" style={{ color: meta.color }}>
+                        <span
+                          className="chip h-[20px] px-1.5 text-[9px]"
+                          style={{ color: meta.color }}
+                          title={meta.label}
+                        >
                           {meta.short}
                         </span>
+                      </td>
+                      <td className="max-w-[200px] px-2 py-2 text-[10px] text-[var(--muted)]">
+                        {item.services?.length
+                          ? item.services.map((service) => service.name).join(' · ')
+                          : '—'}
                       </td>
                       <td className="px-2 py-2 font-mono text-[10px] text-[var(--muted)]">
                         {item.openPorts.join(', ') || '—'}

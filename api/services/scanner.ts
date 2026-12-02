@@ -2,7 +2,7 @@ import { execFile } from 'child_process';
 import net from 'net';
 import dns from 'dns';
 import os from 'os';
-import type { NodeKind, ScanResult } from '../../shared/types.js';
+import type { DetectedService, NodeKind, ScanResult } from '../../shared/types.js';
 
 const isWin = process.platform === 'win32';
 const CONCURRENCY = Number(process.env.SCAN_CONCURRENCY || 32);
@@ -70,12 +70,48 @@ export function parseCidr(cidr: string): { base: string; ips: string[] } {
   return { base: intToIp(network), ips };
 }
 
+const PORT_SERVICES: Array<{ port: number; name: string }> = [
+  { port: 22, name: 'SSH' },
+  { port: 53, name: 'DNS' },
+  { port: 80, name: 'HTTP' },
+  { port: 139, name: 'SMB' },
+  { port: 443, name: 'HTTPS' },
+  { port: 445, name: 'SMB' },
+  { port: 2375, name: 'Docker API' },
+  { port: 2376, name: 'Docker API (TLS)' },
+  { port: 3306, name: 'MySQL' },
+  { port: 3389, name: 'RDP' },
+  { port: 5000, name: 'Synology DSM' },
+  { port: 5001, name: 'Synology DSM (HTTPS)' },
+  { port: 5244, name: 'AList' },
+  { port: 5432, name: 'PostgreSQL' },
+  { port: 5666, name: 'FnOS' },
+  { port: 5900, name: 'VNC' },
+  { port: 6379, name: 'Redis' },
+  { port: 8006, name: 'Proxmox VE' },
+  { port: 8080, name: 'HTTP 8080' },
+  { port: 8096, name: 'Jellyfin / Emby' },
+  { port: 8123, name: 'Home Assistant' },
+  { port: 9000, name: 'Portainer' },
+  { port: 9090, name: 'Web 9090' },
+  { port: 32400, name: 'Plex' },
+];
+
+const PORT_SERVICE_MAP = new Map(PORT_SERVICES.map((item) => [item.port, item.name]));
+
+/** 将开放端口映射为常见服务名称 */
+export function detectServices(openPorts: number[]): DetectedService[] {
+  return openPorts
+    .filter((port) => PORT_SERVICE_MAP.has(port))
+    .map((port) => ({ port, name: PORT_SERVICE_MAP.get(port) as string }));
+}
+
 export function guessKind(openPorts: number[]): NodeKind {
-  if (openPorts.includes(8006) || openPorts.includes(8007)) return 'host';
-  if (openPorts.includes(5666) || openPorts.includes(5000) || openPorts.includes(5001)) return 'nas';
-  if (openPorts.includes(8123) || openPorts.includes(8096) || openPorts.includes(9000)) return 'docker';
-  if (openPorts.includes(2375)) return 'lxc';
-  if (openPorts.includes(22) || openPorts.includes(80) || openPorts.includes(443)) return 'device';
+  if (openPorts.includes(8006)) return 'host';
+  if ([5666, 5000, 5001].some((port) => openPorts.includes(port))) return 'nas';
+  if ([2375, 2376, 8096, 8123, 5244, 9000].some((port) => openPorts.includes(port))) {
+    return 'docker';
+  }
   return 'device';
 }
 
@@ -152,6 +188,30 @@ async function probePorts(
   return open.sort((a, b) => a - b);
 }
 
+export interface HostProbeResult {
+  alive: boolean;
+  latencyMs?: number;
+  openPorts: number[];
+}
+
+/** 探测单台主机：ICMP 与 TCP 并行，任一有响应即在线 */
+export async function probeHost(
+  ip: string,
+  ports: number[] = DEFAULT_PORTS,
+  timeoutMs = 800,
+  shouldStop?: () => boolean,
+): Promise<HostProbeResult> {
+  const [latency, openPorts] = await Promise.all([
+    pingHost(ip, timeoutMs),
+    probePorts(ip, ports, Math.min(timeoutMs, 450), shouldStop),
+  ]);
+  return {
+    alive: latency !== null || openPorts.length > 0,
+    latencyMs: latency ?? undefined,
+    openPorts,
+  };
+}
+
 /** 读取系统 ARP 表，得到 ip -> mac 映射 */
 export function readArpTable(): Promise<Record<string, string>> {
   return new Promise((resolve) => {
@@ -221,21 +281,18 @@ export async function scanNetwork(options: ScanOptions): Promise<ScanResult[]> {
       const current = cursor;
       cursor += 1;
       const ip = ips[current];
-      // ICMP 与 TCP 并行探测：屏蔽 ICMP 的设备也能通过开放端口被发现
-      const [latency, openPorts] = await Promise.all([
-        pingHost(ip, timeoutMs),
-        probePorts(ip, ports, Math.min(timeoutMs, 450), options.shouldStop),
-      ]);
+      const probe = await probeHost(ip, ports, timeoutMs, options.shouldStop);
       done += 1;
-      if (latency !== null || openPorts.length > 0) {
+      if (probe.alive) {
         const hostname = await reverseName(ip);
         const result: ScanResult = {
           ip,
           alive: true,
           hostname,
-          openPorts,
-          guessedKind: guessKind(openPorts),
-          latencyMs: latency ?? undefined,
+          openPorts: probe.openPorts,
+          services: detectServices(probe.openPorts),
+          guessedKind: guessKind(probe.openPorts),
+          latencyMs: probe.latencyMs,
         };
         results.push(result);
         options.onProgress?.(done, ips.length, result);

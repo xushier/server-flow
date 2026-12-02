@@ -21,6 +21,8 @@ export default function TopologyPage() {
   const select = useTopologyStore((state) => state.select);
   const applyLayout = useTopologyStore((state) => state.applyLayout);
   const patchNode = useTopologyStore((state) => state.patchNode);
+  const probing = useTopologyStore((state) => state.probing);
+  const probeStatus = useTopologyStore((state) => state.probeStatus);
 
   const [search, setSearch] = useState('');
   const [activeGroups, setActiveGroups] = useState<Set<KindGroup>>(
@@ -54,6 +56,16 @@ export default function TopologyPage() {
     () => nodes.find((node) => node.id === selectedId) ?? null,
     [nodes, selectedId],
   );
+
+  // 打开拓扑页时探测一次，之后每 60 秒在页面可见时自动更新在线状态
+  useEffect(() => {
+    if (!loaded) return;
+    void probeStatus(true);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void probeStatus(true);
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [loaded, probeStatus]);
 
   const groups = useMemo(() => nodes.filter((node) => node.kind === 'dockerGroup'), [nodes]);
   const allCollapsed = groups.length > 0 && groups.every((group) => group.collapsed);
@@ -121,6 +133,8 @@ export default function TopologyPage() {
             setLayoutMode(mode);
             setFitSignal(Date.now());
           }}
+          onProbe={() => void probeStatus()}
+          probing={probing}
         />
 
         <div className="relative min-h-0 flex-1">

@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { ArrowDownAZ, ArrowUpAZ, ExternalLink, Search } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowDownAZ, ArrowUpAZ, ExternalLink, Loader2, Radar, Search } from 'lucide-react';
 import AppShell from '@/components/layout/AppShell';
 import NodeDrawer from '@/components/topology/NodeDrawer';
 import { useTopologyStore } from '@/store/useTopologyStore';
@@ -14,12 +14,25 @@ const statusColor: Record<string, string> = {
 
 export default function ServicesPage() {
   const nodes = useTopologyStore((state) => state.nodes);
+  const loaded = useTopologyStore((state) => state.loaded);
   const select = useTopologyStore((state) => state.select);
   const selectedId = useTopologyStore((state) => state.selectedId);
+  const probing = useTopologyStore((state) => state.probing);
+  const probeStatus = useTopologyStore((state) => state.probeStatus);
   const [keyword, setKeyword] = useState('');
   const [kindFilter, setKindFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [asc, setAsc] = useState(true);
+
+  // 打开服务清单时探测一次，之后每 60 秒在页面可见时自动更新在线状态
+  useEffect(() => {
+    if (!loaded) return;
+    void probeStatus(true);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void probeStatus(true);
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [loaded, probeStatus]);
 
   const parentName = useMemo(() => {
     const map = new Map<string, string>();
@@ -130,6 +143,20 @@ export default function ServicesPage() {
                 </option>
               ))}
             </select>
+            <button
+              type="button"
+              className="btn btn-ghost h-[30px] px-2.5"
+              onClick={() => void probeStatus()}
+              disabled={probing}
+              title="探测所有带 IP 节点的在线状态（每 60 秒自动执行）"
+            >
+              {probing ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Radar size={13} />
+              )}
+              <span className="hidden md:inline">{probing ? '探测中' : '刷新状态'}</span>
+            </button>
             <span className="ml-auto font-mono text-[10px] text-[var(--dim)]">
               {rows.length} / {nodes.length} 条记录
             </span>

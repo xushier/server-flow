@@ -97,6 +97,10 @@ export const api = {
   deleteUser: (id: string) =>
     request<{ ok: boolean }>(`/api/users/${id}`, { method: 'DELETE' }),
   getTopology: () => request<TopologyPayload>('/api/topology'),
+  probeStatus: () =>
+    request<{ topology: TopologyPayload; checked: number; online: number }>('/api/probe', {
+      method: 'POST',
+    }),
   addNode: (node: Partial<TopoNode>) =>
     request<{ node: TopoNode; topology: TopologyPayload }>('/api/nodes', {
       method: 'POST',

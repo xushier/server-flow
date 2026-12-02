@@ -16,6 +16,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.1.0',
+    date: '2026-12-02',
+    title: '服务识别与在线状态自动探测',
+    notes: [
+      '扫描结果识别常见端口服务：8006 PVE、5666 FnOS、22 SSH、5000/5001 Synology、8123 Home Assistant、9000 Portainer 等',
+      '推断类型细化：PVE 主机 / NAS / Docker / 普通设备',
+      '发现结果新增「识别服务」列，加入拓扑时自动写入服务名称',
+      '在线状态自动探测：拓扑页与服务页每 60 秒探测节点存活并回写状态',
+      '拓扑工具栏与服务页新增手动「在线探测 / 刷新状态」按钮',
+    ],
+  },
+  {
     version: '1.0.1',
     date: '2026-12-02',
     title: '局域网扫描增强',

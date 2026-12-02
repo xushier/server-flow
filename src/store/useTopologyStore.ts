@@ -19,12 +19,14 @@ interface TopoStore {
   loaded: boolean;
   loading: boolean;
   saving: boolean;
+  probing: boolean;
   error: string | null;
   toast: string | null;
   selectedId: string | null;
   history: Snapshot[];
 
   load: () => Promise<void>;
+  probeStatus: (silent?: boolean) => Promise<void>;
   select: (id: string | null) => void;
   setLocalPosition: (id: string, position: { x: number; y: number }) => void;
   persistPositions: (positions: Array<{ id: string; x: number; y: number }>) => Promise<void>;
@@ -72,6 +74,7 @@ export const useTopologyStore = create<TopoStore>()((set, get) => ({
   loaded: false,
   loading: false,
   saving: false,
+  probing: false,
   error: null,
   toast: null,
   selectedId: null,
@@ -88,6 +91,28 @@ export const useTopologyStore = create<TopoStore>()((set, get) => ({
   },
 
   select: (id) => set({ selectedId: id }),
+
+  probeStatus: async (silent = false) => {
+    if (get().probing) return;
+    set({ probing: true });
+    try {
+      const { topology, checked, online } = await api.probeStatus();
+      const probed = new Map(
+        topology.nodes.map((node) => [node.id, { status: node.status, meta: node.meta }]),
+      );
+      // 只合并状态与探测时间，避免定时探测覆盖正在拖动的节点位置
+      set((state) => ({
+        nodes: state.nodes.map((node) => {
+          const next = probed.get(node.id);
+          return next ? { ...node, ...next } : node;
+        }),
+        probing: false,
+      }));
+      if (checked && !silent) get().notify(`在线探测完成：${online}/${checked} 台在线`);
+    } catch (error) {
+      set({ probing: false, error: (error as Error).message });
+    }
+  },
 
   setLocalPosition: (id, position) =>
     set((state) => ({
