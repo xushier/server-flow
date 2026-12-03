@@ -16,6 +16,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.3.0',
+    date: '2026-12-03',
+    title: '设备编辑改为居中双栏弹窗',
+    notes: [
+      '设备与服务的编辑面板从右侧抽屉改为居中的大尺寸弹窗，宽屏下分两栏排布，减少视线移动并提升空间利用率',
+      '保留点击遮罩关闭、Esc 关闭与未保存重置行为，窄屏自动回退为单栏',
+    ],
+  },
+  {
     version: '1.2.1',
     date: '2026-12-02',
     title: '手动设置父设备后自动补全连线',

@@ -135,7 +135,17 @@ export default function NodeDrawer({ node, onClose }: NodeDrawerProps) {
   };
 
   return (
-    <aside className="absolute right-0 top-0 z-30 flex h-full w-full max-w-[430px] animate-[drawer-in_240ms_cubic-bezier(0.22,1,0.36,1)] flex-col border-l border-[var(--line-strong)] bg-[var(--surface-drawer)] shadow-[-30px_0_60px_-30px_rgba(0,0,0,0.9)]">
+    <div
+      className="fixed inset-0 z-50 flex animate-[modal-fade_180ms_ease] items-center justify-center bg-[rgba(4,6,5,0.62)] p-4 backdrop-blur-[2px] sm:p-6"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`编辑 ${draft.name}`}
+        className="flex max-h-[88vh] w-full max-w-[1000px] animate-[modal-in_240ms_cubic-bezier(0.22,1,0.36,1)] flex-col overflow-hidden rounded-[3px] border border-[var(--line-strong)] bg-[var(--surface-drawer)] shadow-[0_36px_90px_-20px_rgba(0,0,0,0.85)]"
+        onClick={(event) => event.stopPropagation()}
+      >
       <div className="flex items-start justify-between border-b border-[var(--line)] px-5 py-4">
         <div className="flex min-w-0 items-start gap-3">
           <span
@@ -176,7 +186,8 @@ export default function NodeDrawer({ node, onClose }: NodeDrawerProps) {
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-5 py-4">
+      <div className="flex-1 overflow-y-auto px-6 py-5">
+        <div className="grid items-start gap-x-6 lg:grid-cols-2">
         <Section index="01" title="网络与身份">
           <div className="grid grid-cols-2 gap-2.5">
             <Field label="名称" className="col-span-2">
@@ -440,6 +451,7 @@ export default function NodeDrawer({ node, onClose }: NodeDrawerProps) {
             </div>
           )}
         </Section>
+        </div>
       </div>
 
       <div className="flex items-center justify-between border-t border-[var(--line)] px-5 py-3">
@@ -472,8 +484,9 @@ export default function NodeDrawer({ node, onClose }: NodeDrawerProps) {
             <Save size={13} /> 保存
           </button>
         </div>
+        </div>
       </div>
-    </aside>
+    </div>
   );
 }
 
