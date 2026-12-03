@@ -114,6 +114,74 @@ function sanitizeRack(input: Partial<Rack>): Omit<Rack, 'id'> {
   };
 }
 
+/** 确保两个节点之间存在一条虚拟连线 */
+function ensureVirtualEdge(db: TopologyPayload, source: string, target: string): void {
+  if (db.edges.some((edge) => edge.source === source && edge.target === target)) return;
+  db.edges.push({ id: newId('e'), source, target, kind: 'virtual' });
+}
+
+/**
+ * 按 ports[].card 同步自动生成的服务卡片子节点：
+ * 打开开关的端口会创建 / 更新服务子节点与连线，关闭后移除自动卡片，端口记录本身保留。
+ */
+function syncPortCards(db: TopologyPayload, node: TopoNode): void {
+  const children = db.nodes.filter((item) => item.parentId === node.id);
+  const autoCards = children.filter(
+    (item) => item.kind === 'service' && item.meta?.portCard === true,
+  );
+  const wanted = (node.ports ?? []).filter((port) => port.port > 0 && port.card);
+  const used = new Set<string>();
+
+  wanted.forEach((port, index) => {
+    const key = `${port.port}/${port.protocol}`;
+    let card = autoCards.find((item) => item.meta?.portCardKey === key && !used.has(item.id));
+    if (!card) {
+      // 复用扫描导入时已存在的同端口服务节点，避免重复生成卡片
+      card = children.find(
+        (item) =>
+          item.kind === 'service' &&
+          item.meta?.portCard !== true &&
+          !used.has(item.id) &&
+          (item.ports ?? []).some((entry) => entry.port === port.port),
+      );
+    }
+    if (!card) {
+      card = {
+        id: newId('n'),
+        name: `端口 ${port.port}`,
+        kind: 'service',
+        parentId: node.id,
+        ip: node.ip,
+        status: 'online',
+        ports: [],
+        proxies: [],
+        tags: [],
+        meta: {},
+        position: {
+          x: node.position.x + 240 + Math.floor(index / 5) * 180,
+          y: node.position.y + (index % 5) * 110,
+        },
+      };
+      db.nodes.push(card);
+    }
+    used.add(card.id);
+    card.parentId = node.id;
+    card.kind = 'service';
+    card.name = port.service?.trim() || `端口 ${port.port}`;
+    card.ip = node.ip;
+    card.meta = { ...(card.meta ?? {}), portCard: true, portCardKey: key };
+    ensureVirtualEdge(db, node.id, card.id);
+  });
+
+  const removable = autoCards.filter((card) => !used.has(card.id));
+  if (!removable.length) return;
+  const doomed = new Set(removable.map((card) => card.id));
+  db.nodes = db.nodes.filter((item) => !doomed.has(item.id));
+  db.edges = db.edges.filter(
+    (edge) => !doomed.has(edge.source) && !doomed.has(edge.target),
+  );
+}
+
 router.get(
   '/topology',
   route(async (_req, res) => {
@@ -413,19 +481,11 @@ router.patch(
           );
         }
         if (nextParentId) {
-          const linked = current.edges.some(
-            (edge) => edge.target === node.id && edge.source === nextParentId,
-          );
-          if (!linked) {
-            current.edges.push({
-              id: newId('e'),
-              source: nextParentId,
-              target: node.id,
-              kind: 'virtual',
-            });
-          }
+          ensureVirtualEdge(current, nextParentId, node.id);
         }
       }
+      // 端口服务卡片跟随保存的端口开关同步创建 / 移除
+      syncPortCards(current, node);
       return node;
     });
     res.json({ node: result, topology: db });

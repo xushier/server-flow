@@ -9,7 +9,7 @@ interface ChildListProps {
 
 export default function ChildList({ children, onSelect }: ChildListProps) {
   if (!children.length) {
-    return <p className="font-mono text-[10px] text-[var(--dim)]">没有子设备</p>;
+    return <p className="font-mono text-[10px] text-[var(--dim)]">没有子设备或服务</p>;
   }
   return (
     <div className="flex flex-col">

@@ -4,6 +4,7 @@ import AppShell from '@/components/layout/AppShell';
 import NodeDrawer from '@/components/topology/NodeDrawer';
 import { useTopologyStore } from '@/store/useTopologyStore';
 import { KIND_OPTIONS, STATUS_LABELS, kindMeta } from '@/lib/kinds';
+import { PROTOCOL_LABELS } from '../../shared/types';
 import type { TopoNode } from '../../shared/types';
 
 const statusColor: Record<string, string> = {
@@ -204,7 +205,11 @@ export default function ServicesPage() {
         </div>
       </div>
 
-      <NodeDrawer node={selectedNode} onClose={() => select(null)} />
+      <NodeDrawer
+        key={selectedNode?.id ?? 'none'}
+        node={selectedNode}
+        onClose={() => select(null)}
+      />
     </AppShell>
   );
 }
@@ -255,7 +260,7 @@ function Row({
         <div className="flex flex-wrap gap-1">
           {ports.slice(0, 3).map((port) => (
             <span key={`${port.port}-${port.protocol}`} className="chip h-[20px] px-1.5 text-[9px]">
-              {port.port}/{port.protocol.toUpperCase()}
+              {port.port}/{PROTOCOL_LABELS[port.protocol]}
             </span>
           ))}
           {ports.length > 3 && (

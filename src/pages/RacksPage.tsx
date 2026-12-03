@@ -403,7 +403,11 @@ export default function RacksPage() {
         </aside>
       </div>
 
-      <NodeDrawer node={selectedNode} onClose={() => select(null)} />
+      <NodeDrawer
+        key={selectedNode?.id ?? 'none'}
+        node={selectedNode}
+        onClose={() => select(null)}
+      />
       <RackDialog
         open={dialog.open}
         rack={dialog.rack}

@@ -160,7 +160,11 @@ export default function TopologyPage() {
           )}
 
           {!rackView && <Legend />}
-          <NodeDrawer node={selectedNode} onClose={() => select(null)} />
+          <NodeDrawer
+            key={selectedNode?.id ?? 'none'}
+            node={selectedNode}
+            onClose={() => select(null)}
+          />
         </div>
       </div>
 

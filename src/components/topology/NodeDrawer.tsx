@@ -1,17 +1,35 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { ExternalLink, MapPin, Save, Trash2, X } from 'lucide-react';
+import { MapPin, Save, Trash2, X } from 'lucide-react';
 import { KIND_OPTIONS, STATUS_LABELS, kindMeta } from '@/lib/kinds';
 import { useTopologyStore } from '@/store/useTopologyStore';
 import type { NodeLocation, TopoNode } from '../../../shared/types';
 import { isRackable, locationLabel, resolveNodeLocation } from '@/utils/racks';
-import PortsEditor from './drawer/PortsEditor';
-import ProxiesEditor, { proxyUrlOf } from './drawer/ProxiesEditor';
+import ServicesEditor from './drawer/ServicesEditor';
 import ChildList from './drawer/ChildList';
 
 interface NodeDrawerProps {
   node: TopoNode | null;
   onClose: () => void;
+}
+
+/** 仅比较用户可编辑字段，忽略在线探测写入的 meta、位置等运行时数据 */
+function editSnapshot(value: TopoNode) {
+  return {
+    name: value.name,
+    kind: value.kind,
+    parentId: value.parentId ?? null,
+    ip: value.ip,
+    mac: value.mac,
+    os: value.os,
+    status: value.status,
+    notes: value.notes,
+    ports: value.ports,
+    proxies: value.proxies,
+    tags: value.tags,
+    location: value.location,
+  };
 }
 
 export default function NodeDrawer({ node, onClose }: NodeDrawerProps) {
@@ -23,11 +41,9 @@ export default function NodeDrawer({ node, onClose }: NodeDrawerProps) {
   const select = useTopologyStore((state) => state.select);
   const saving = useTopologyStore((state) => state.saving);
   const navigate = useNavigate();
+  // 弹窗由父组件用节点 id 作为 key 挂载，切换到另一节点时会重新初始化草稿；
+  // 在线探测仅替换 node 对象引用，不会覆盖尚未保存的输入。
   const [draft, setDraft] = useState<TopoNode | null>(node);
-
-  useEffect(() => {
-    setDraft(node);
-  }, [node]);
 
   useEffect(() => {
     if (!node) return;
@@ -68,7 +84,7 @@ export default function NodeDrawer({ node, onClose }: NodeDrawerProps) {
 
   const meta = kindMeta(draft.kind);
   const Icon = meta.icon;
-  const dirty = JSON.stringify(draft) !== JSON.stringify(node);
+  const dirty = JSON.stringify(editSnapshot(draft)) !== JSON.stringify(editSnapshot(node));
   const update = <K extends keyof TopoNode>(key: K, value: TopoNode[K]) =>
     setDraft((prev) => (prev ? { ...prev, [key]: value } : prev));
   const rackable = isRackable(draft);
@@ -94,23 +110,6 @@ export default function NodeDrawer({ node, onClose }: NodeDrawerProps) {
         : prev,
     );
 
-  const links = [
-    ...(draft.ip && draft.ip !== '—'
-      ? (draft.ports ?? [])
-          .filter((port) => port.port > 0)
-          .map((port) => ({
-            label: `http://${draft.ip}:${port.port}`,
-            href: `http://${draft.ip}:${port.port}`,
-          }))
-      : []),
-    ...(draft.proxies ?? [])
-      .filter((proxy) => proxy.domain)
-      .map((proxy) => ({
-        label: proxyUrlOf(proxy),
-        href: proxyUrlOf(proxy),
-      })),
-  ];
-
   const save = async () => {
     const patch: Partial<TopoNode> = {
       name: draft.name,
@@ -134,7 +133,8 @@ export default function NodeDrawer({ node, onClose }: NodeDrawerProps) {
     navigate(`/racks?rack=${encodeURIComponent(effectiveRack.id)}&node=${encodeURIComponent(draft.id)}`);
   };
 
-  return (
+  // 挂载到 body，避免被 AppShell 中 main 的层叠上下文限制，遮罩才能盖住顶栏
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex animate-[modal-fade_180ms_ease] items-center justify-center bg-[rgba(4,6,5,0.62)] p-4 backdrop-blur-[2px] sm:p-6"
       onClick={onClose}
@@ -383,43 +383,25 @@ export default function NodeDrawer({ node, onClose }: NodeDrawerProps) {
           )}
         </Section>
 
-        <Section index="03" title="端口映射" badge={String(draft.ports?.length ?? 0)}>
-          <PortsEditor ports={draft.ports ?? []} onChange={(ports) => update('ports', ports)} />
-        </Section>
-
-        <Section index="04" title="反向代理" badge={String(draft.proxies?.length ?? 0)}>
-          <ProxiesEditor
+        <Section
+          index="03"
+          title="服务与端口"
+          badge={String((draft.ports?.length ?? 0) + (draft.proxies?.length ?? 0))}
+        >
+          <ServicesEditor
+            ports={draft.ports ?? []}
             proxies={draft.proxies ?? []}
-            defaultIp={draft.ip}
-            defaultPort={draft.ports?.[0]?.port}
-            onChange={(proxies) => update('proxies', proxies)}
+            ip={draft.ip}
+            onPortsChange={(ports) => update('ports', ports)}
+            onProxiesChange={(proxies) => update('proxies', proxies)}
           />
         </Section>
 
-        <Section index="05" title="子设备" badge={String(children.length)}>
+        <Section index="04" title="子设备或服务" badge={String(children.length)}>
           <ChildList children={children} onSelect={(id) => select(id)} />
         </Section>
 
-        {links.length > 0 && (
-          <Section index="06" title="快捷访问" badge={String(links.length)}>
-            <div className="flex flex-col gap-1">
-              {links.map((link) => (
-                <a
-                  key={link.href}
-                  href={link.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="badge badge-accent h-[20px] max-w-full gap-1.5 hover:border-[var(--amber)] hover:text-[var(--text)]"
-                >
-                  <ExternalLink size={10} className="shrink-0 text-[var(--dim)] group-hover:text-[var(--amber)]" />
-                  <span className="truncate">{link.label}</span>
-                </a>
-              ))}
-            </div>
-          </Section>
-        )}
-
-        <Section index="07" title="备注与标签">
+        <Section index="05" title="备注与标签">
           <textarea
             rows={3}
             value={draft.notes ?? ''}
@@ -459,7 +441,7 @@ export default function NodeDrawer({ node, onClose }: NodeDrawerProps) {
           type="button"
           className="btn btn-danger"
           onClick={() => {
-            if (window.confirm(`删除「${draft.name}」及其 ${children.length} 个子设备？`)) {
+            if (window.confirm(`删除「${draft.name}」及其 ${children.length} 个子设备或服务？`)) {
               void deleteNode(draft.id);
             }
           }}
@@ -486,7 +468,8 @@ export default function NodeDrawer({ node, onClose }: NodeDrawerProps) {
         </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -14,12 +14,22 @@ export type NodeKind =
 
 export type NodeStatus = 'online' | 'offline' | 'unknown';
 
+export type PortProtocol = 'tcp' | 'udp' | 'both';
+
 export interface PortEntry {
   port: number;
-  protocol: 'tcp' | 'udp';
+  protocol: PortProtocol;
   service?: string;
   public?: boolean;
+  /** 是否在拓扑中显示为该端口的服务卡片，并在「子设备或服务」中列出 */
+  card?: boolean;
 }
+
+export const PROTOCOL_LABELS: Record<PortProtocol, string> = {
+  tcp: 'TCP',
+  udp: 'UDP',
+  both: 'TCP+UDP',
+};
 
 export interface ProxyRule {
   domain: string;

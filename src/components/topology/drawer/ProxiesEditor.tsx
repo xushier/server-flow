@@ -9,7 +9,7 @@ interface ProxiesEditorProps {
 }
 
 /** 解析粘贴或输入的完整 URL，返回协议、主机名与端口 */
-function parseProxyUrl(raw: string): Partial<ProxyRule> | null {
+export function parseProxyUrl(raw: string): Partial<ProxyRule> | null {
   const text = raw.trim();
   if (!text || !/[:\/]/.test(text)) return null;
   const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`;
