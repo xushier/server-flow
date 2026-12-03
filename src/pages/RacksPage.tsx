@@ -6,6 +6,7 @@ import NodeDrawer from '@/components/topology/NodeDrawer';
 import RackElevation from '@/components/racks/RackElevation';
 import RackDialog from '@/components/racks/RackDialog';
 import { useTopologyStore } from '@/store/useTopologyStore';
+import { MenuSelect } from '@/components/ui/Select';
 import { kindMeta } from '@/lib/kinds';
 import type { Rack, TopoNode } from '../../shared/types';
 import {
@@ -218,31 +219,26 @@ export default function RacksPage() {
         <section className="flex min-w-0 flex-1 flex-col">
           <div className="flex shrink-0 items-center gap-2 border-b border-[var(--line)] px-4 py-2 lg:hidden">
             <Server size={13} className="shrink-0 text-[var(--dim)]" />
-            <select
+            <MenuSelect
               value={selectedRack?.id ?? ''}
-              onChange={(event) => selectRack(event.target.value)}
-              className="field h-[30px] min-w-0 flex-1"
-            >
-              {racks.length === 0 && <option value="">暂无机柜</option>}
-              {roomGroups.map(({ room, racks: roomRacks }) => (
-                <optgroup key={room.id} label={room.name}>
-                  {roomRacks.map((rack) => (
-                    <option key={rack.id} value={rack.id}>
-                      {rack.name} · {rack.heightU}U
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-              {orphanRacks.length > 0 && (
-                <optgroup label="未分配房间">
-                  {orphanRacks.map((rack) => (
-                    <option key={rack.id} value={rack.id}>
-                      {rack.name} · {rack.heightU}U
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
+              options={[
+                ...(racks.length === 0 ? [{ value: '', label: '暂无机柜' }] : []),
+                ...roomGroups.flatMap(({ room, racks: roomRacks }) =>
+                  roomRacks.map((rack) => ({
+                    value: rack.id,
+                    label: `${room.name} / ${rack.name} · ${rack.heightU}U`,
+                  })),
+                ),
+                ...orphanRacks.map((rack) => ({
+                  value: rack.id,
+                  label: `未分配 / ${rack.name} · ${rack.heightU}U`,
+                })),
+              ]}
+              onChange={selectRack}
+              size="sm"
+              ariaLabel="选择机柜"
+              className="min-w-0 flex-1"
+            />
             <button
               type="button"
               className="btn h-[30px] shrink-0 px-2"

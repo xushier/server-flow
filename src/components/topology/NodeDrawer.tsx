@@ -6,6 +6,7 @@ import { KIND_OPTIONS, STATUS_LABELS, kindMeta } from '@/lib/kinds';
 import { useTopologyStore } from '@/store/useTopologyStore';
 import type { NodeLocation, TopoNode } from '../../../shared/types';
 import { isRackable, locationLabel, resolveNodeLocation } from '@/utils/racks';
+import { MenuSelect, SliderSelect } from '@/components/ui/Select';
 import ServicesEditor from './drawer/ServicesEditor';
 import ChildList from './drawer/ChildList';
 
@@ -198,30 +199,22 @@ export default function NodeDrawer({ node, onClose }: NodeDrawerProps) {
               />
             </Field>
             <Field label="类型">
-              <select
+              <MenuSelect
                 value={draft.kind}
-                onChange={(event) => update('kind', event.target.value as TopoNode['kind'])}
-                className="field"
-              >
-                {KIND_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+                options={KIND_OPTIONS}
+                onChange={(value) => update('kind', value)}
+              />
             </Field>
             <Field label="状态">
-              <select
+              <SliderSelect
                 value={draft.status ?? 'unknown'}
-                onChange={(event) => update('status', event.target.value as TopoNode['status'])}
-                className="field"
-              >
-                {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+                options={Object.entries(STATUS_LABELS).map(([value, label]) => ({
+                  value,
+                  label,
+                }))}
+                onChange={(value) => update('status', value as TopoNode['status'])}
+                className="w-full"
+              />
             </Field>
             <Field label="内网 IP">
               <input
@@ -246,18 +239,14 @@ export default function NodeDrawer({ node, onClose }: NodeDrawerProps) {
               />
             </Field>
             <Field label="所属父设备">
-              <select
+              <MenuSelect
                 value={draft.parentId ?? ''}
-                onChange={(event) => update('parentId', event.target.value || null)}
-                className="field"
-              >
-                <option value="">无（顶层）</option>
-                {parentOptions.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: '', label: '无（顶层）' },
+                  ...parentOptions.map((item) => ({ value: item.id, label: item.name })),
+                ]}
+                onChange={(value) => update('parentId', value || null)}
+              />
             </Field>
           </div>
         </Section>
@@ -266,10 +255,14 @@ export default function NodeDrawer({ node, onClose }: NodeDrawerProps) {
           {rackable ? (
             <div className="grid grid-cols-2 gap-2.5">
               <Field label="房间" className="col-span-2">
-                <select
+                <MenuSelect
                   value={draft.location?.roomId ?? ''}
-                  onChange={(event) => {
-                    const roomId = event.target.value || undefined;
+                  options={[
+                    { value: '', label: '未分配房间' },
+                    ...rooms.map((room) => ({ value: room.id, label: room.name })),
+                  ]}
+                  onChange={(value) => {
+                    const roomId = value || undefined;
                     const currentRack = racks.find((rack) => rack.id === draft.location?.rackId);
                     const keepRack = !!currentRack && currentRack.roomId === roomId;
                     updateLocation({
@@ -277,21 +270,20 @@ export default function NodeDrawer({ node, onClose }: NodeDrawerProps) {
                       ...(keepRack ? {} : { rackId: undefined, rackUnit: undefined }),
                     });
                   }}
-                  className="field"
-                >
-                  <option value="">未分配房间</option>
-                  {rooms.map((room) => (
-                    <option key={room.id} value={room.id}>
-                      {room.name}
-                    </option>
-                  ))}
-                </select>
+                />
               </Field>
               <Field label="机柜" className="col-span-2">
-                <select
+                <MenuSelect
                   value={draft.location?.rackId ?? ''}
-                  onChange={(event) => {
-                    const rackId = event.target.value || undefined;
+                  options={[
+                    { value: '', label: '未上架' },
+                    ...roomRacks.map((rack) => ({
+                      value: rack.id,
+                      label: `${rack.name}（${rack.heightU}U）`,
+                    })),
+                  ]}
+                  onChange={(value) => {
+                    const rackId = value || undefined;
                     const rack = racks.find((item) => item.id === rackId);
                     updateLocation({
                       rackId,
@@ -300,15 +292,7 @@ export default function NodeDrawer({ node, onClose }: NodeDrawerProps) {
                       heightU: rackId ? draft.location?.heightU ?? 1 : undefined,
                     });
                   }}
-                  className="field"
-                >
-                  <option value="">未上架</option>
-                  {roomRacks.map((rack) => (
-                    <option key={rack.id} value={rack.id}>
-                      {rack.name}（{rack.heightU}U）
-                    </option>
-                  ))}
-                </select>
+                />
               </Field>
               <Field label="起始 U 位">
                 <input

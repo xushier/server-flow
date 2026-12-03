@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Database,
+  Download,
   GitBranch,
   HardDrive,
   Loader2,
@@ -16,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import AppShell from '@/components/layout/AppShell';
+import { SliderSelect } from '@/components/ui/Select';
 import { api, type AppSettings, type SessionUser, type SettingsPayload } from '@/lib/api';
 import { APP_VERSION, CHANGELOG } from '@/lib/version';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -380,6 +382,14 @@ export default function SettingsPage() {
                   </dd>
                 </div>
               </dl>
+              <a
+                className="btn mt-4 flex h-[30px] w-fit items-center gap-1.5 px-3"
+                href={api.exportUrl}
+                download
+              >
+                <Download size={13} strokeWidth={1.7} />
+                导出数据备份
+              </a>
               <div className="mt-4 flex items-start gap-2 rounded-[3px] border border-[var(--line)] bg-[var(--surface-fill)] px-3 py-2 text-[10px] leading-relaxed text-[var(--muted)]">
                 <HardDrive size={13} className="mt-[1px] shrink-0 text-[var(--dim)]" />
                 Docker 部署时请把 <span className="font-mono text-[var(--text)]">/app/data</span>{' '}
@@ -580,19 +590,20 @@ export default function SettingsPage() {
                 onChange={(event) => setNewUser({ ...newUser, password: event.target.value })}
               />
             </label>
-            <label className="block">
+            <div className="block">
               <span className="label-xs">角色</span>
-              <select
-                className="field mt-1.5 w-full px-3 py-2"
+              <SliderSelect
                 value={newUser.role}
-                onChange={(event) =>
-                  setNewUser({ ...newUser, role: event.target.value as 'admin' | 'viewer' })
+                options={[
+                  { value: 'viewer', label: '只读' },
+                  { value: 'admin', label: '管理员' },
+                ]}
+                onChange={(role) =>
+                  setNewUser({ ...newUser, role: role as 'admin' | 'viewer' })
                 }
-              >
-                <option value="viewer">只读</option>
-                <option value="admin">管理员</option>
-              </select>
-            </label>
+                className="mt-1.5 w-full"
+              />
+            </div>
             <button
               type="button"
               onClick={() => void createUser()}
@@ -621,19 +632,20 @@ export default function SettingsPage() {
                 onChange={(event) => setEditing({ ...editing, displayName: event.target.value })}
               />
             </label>
-            <label className="block">
+            <div className="block">
               <span className="label-xs">角色</span>
-              <select
-                className="field mt-1.5 w-full px-3 py-2"
+              <SliderSelect
                 value={editing.role}
-                onChange={(event) =>
-                  setEditing({ ...editing, role: event.target.value as 'admin' | 'viewer' })
+                options={[
+                  { value: 'viewer', label: '只读' },
+                  { value: 'admin', label: '管理员' },
+                ]}
+                onChange={(role) =>
+                  setEditing({ ...editing, role: role as 'admin' | 'viewer' })
                 }
-              >
-                <option value="viewer">只读</option>
-                <option value="admin">管理员</option>
-              </select>
-            </label>
+                className="mt-1.5 w-full"
+              />
+            </div>
             <label className="block">
               <span className="label-xs">重置密码（留空则不修改）</span>
               <input

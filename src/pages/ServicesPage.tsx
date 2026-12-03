@@ -4,6 +4,7 @@ import AppShell from '@/components/layout/AppShell';
 import NodeDrawer from '@/components/topology/NodeDrawer';
 import { useTopologyStore } from '@/store/useTopologyStore';
 import { KIND_OPTIONS, STATUS_LABELS, kindMeta } from '@/lib/kinds';
+import { MenuSelect, SliderSelect } from '@/components/ui/Select';
 import { PROTOCOL_LABELS } from '../../shared/types';
 import type { TopoNode } from '../../shared/types';
 
@@ -120,30 +121,25 @@ export default function ServicesPage() {
                 className="field h-[30px] pl-7"
               />
             </div>
-            <select
+            <MenuSelect
               value={kindFilter}
-              onChange={(event) => setKindFilter(event.target.value)}
-              className="field h-[30px] w-[132px]"
-            >
-              <option value="all">全部类型</option>
-              {KIND_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <select
+              options={[{ value: 'all', label: '全部类型' }, ...KIND_OPTIONS]}
+              onChange={setKindFilter}
+              size="sm"
+              ariaLabel="类型筛选"
+              className="w-[132px] shrink-0"
+            />
+            <SliderSelect
               value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-              className="field h-[30px] w-[112px]"
-            >
-              <option value="all">全部状态</option>
-              {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: 'all', label: '全部' },
+                ...Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })),
+              ]}
+              onChange={setStatusFilter}
+              size="sm"
+              ariaLabel="状态筛选"
+              className="w-[188px] shrink-0"
+            />
             <button
               type="button"
               className="btn btn-ghost h-[30px] px-2.5"

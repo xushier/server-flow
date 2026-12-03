@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { KIND_OPTIONS, kindMeta } from '@/lib/kinds';
+import { MenuSelect } from '@/components/ui/Select';
 import { useTopologyStore } from '@/store/useTopologyStore';
 import type { NodeKind } from '../../../shared/types';
 
@@ -112,32 +113,22 @@ export default function AddNodeDialog({ open, parentPreset, onClose }: AddNodeDi
           </Field>
 
           <Field label="类型">
-            <select
+            <MenuSelect
               value={form.kind}
-              onChange={(event) => update('kind', event.target.value)}
-              className="field"
-            >
-              {KIND_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              options={KIND_OPTIONS}
+              onChange={(kind) => update('kind', kind)}
+            />
           </Field>
 
           <Field label="所属父设备">
-            <select
+            <MenuSelect
               value={form.parentId}
-              onChange={(event) => update('parentId', event.target.value)}
-              className="field"
-            >
-              <option value="">不指定</option>
-              {parents.map((node) => (
-                <option key={node.id} value={node.id}>
-                  {node.name}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: '不指定' },
+                ...parents.map((node) => ({ value: node.id, label: node.name })),
+              ]}
+              onChange={(parentId) => update('parentId', parentId)}
+            />
           </Field>
 
           <Field label="内网 IP">

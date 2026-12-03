@@ -1,6 +1,7 @@
 import { ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { PROTOCOL_LABELS } from '../../../../shared/types';
 import type { PortEntry, ProxyRule } from '../../../../shared/types';
+import { SliderSelect } from '@/components/ui/Select';
 import ProxiesEditor, { parseProxyUrl, proxyUrlOf } from './ProxiesEditor';
 
 interface ServicesEditorProps {
@@ -92,19 +93,15 @@ export default function ServicesEditor({
                 placeholder="端口"
                 className="field h-[28px] w-[60px] text-center"
               />
-              <select
+              <SliderSelect
                 value={port.protocol}
-                onChange={(event) =>
-                  updatePort(index, { protocol: event.target.value as PortEntry['protocol'] })
-                }
-                className="field h-[28px] w-[80px] px-1 text-[10px]"
-              >
-                {(Object.keys(PROTOCOL_LABELS) as PortEntry['protocol'][]).map((value) => (
-                  <option key={value} value={value}>
-                    {PROTOCOL_LABELS[value]}
-                  </option>
-                ))}
-              </select>
+                options={(Object.keys(PROTOCOL_LABELS) as PortEntry['protocol'][]).map(
+                  (value) => ({ value, label: PROTOCOL_LABELS[value] }),
+                )}
+                onChange={(protocol) => updatePort(index, { protocol })}
+                size="xs"
+                className="w-[150px] shrink-0"
+              />
               <input
                 value={port.service ?? ''}
                 onChange={(event) => updatePort(index, { service: event.target.value })}
@@ -176,18 +173,16 @@ export default function ServicesEditor({
                       <span className="w-[24px] shrink-0 font-mono text-[9px] text-[var(--amber)]">
                         外网
                       </span>
-                      <select
+                      <SliderSelect
                         value={proxy.urlScheme ?? proxy.scheme ?? 'https'}
-                        onChange={(event) =>
-                          updateProxy(proxyIndex, {
-                            urlScheme: event.target.value as ProxyRule['urlScheme'],
-                          })
-                        }
-                        className="field h-[26px] w-[66px] px-1 text-[10px]"
-                      >
-                        <option value="https">HTTPS</option>
-                        <option value="http">HTTP</option>
-                      </select>
+                        options={[
+                          { value: 'https', label: 'HTTPS' },
+                          { value: 'http', label: 'HTTP' },
+                        ]}
+                        onChange={(urlScheme) => updateProxy(proxyIndex, { urlScheme })}
+                        size="xs"
+                        className="w-[82px] shrink-0"
+                      />
                       <input
                         value={proxy.domain}
                         onChange={(event) =>
@@ -228,18 +223,16 @@ export default function ServicesEditor({
                       <span className="w-[24px] shrink-0 font-mono text-[9px] text-[var(--dim)]">
                         目标
                       </span>
-                      <select
+                      <SliderSelect
                         value={proxy.scheme ?? 'http'}
-                        onChange={(event) =>
-                          updateProxy(proxyIndex, {
-                            scheme: event.target.value as ProxyRule['scheme'],
-                          })
-                        }
-                        className="field h-[26px] w-[66px] px-1 text-[10px]"
-                      >
-                        <option value="http">HTTP</option>
-                        <option value="https">HTTPS</option>
-                      </select>
+                        options={[
+                          { value: 'http', label: 'HTTP' },
+                          { value: 'https', label: 'HTTPS' },
+                        ]}
+                        onChange={(scheme) => updateProxy(proxyIndex, { scheme })}
+                        size="xs"
+                        className="w-[82px] shrink-0"
+                      />
                       <input
                         value={proxy.targetIp}
                         onChange={(event) =>

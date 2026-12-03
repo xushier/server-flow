@@ -1,8 +1,7 @@
-import { Download, LogOut, Undo2 } from 'lucide-react';
+import { LogOut, Undo2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTopologyStore } from '@/store/useTopologyStore';
 import { useAuthStore } from '@/store/useAuthStore';
-import { api } from '@/lib/api';
 import AppearanceMenu from './AppearanceMenu';
 
 interface TopBarProps {
@@ -82,10 +81,6 @@ export default function TopBar({ title, subtitle, crumb }: TopBarProps) {
         >
           <Undo2 size={14} strokeWidth={1.7} />
         </button>
-        <a className="btn h-[30px] px-3" href={api.exportUrl} download>
-          <Download size={13} strokeWidth={1.7} />
-          导出
-        </a>
         <span
           className={`hidden h-[6px] w-[6px] rounded-full md:block ${
             saving ? 'bg-[var(--amber)]' : 'bg-[var(--green)]'

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, Server, X } from 'lucide-react';
 import { useTopologyStore } from '@/store/useTopologyStore';
+import { MenuSelect } from '@/components/ui/Select';
 import type { Rack } from '../../../shared/types';
 
 interface RackDialogProps {
@@ -127,18 +128,15 @@ export default function RackDialog({ open, rack, onClose, onSaved }: RackDialogP
 
           <Field label="房间" className="col-span-2">
             <div className="flex gap-2">
-              <select
+              <MenuSelect
                 value={form.roomId}
-                onChange={(event) => update('roomId', event.target.value)}
-                className="field flex-1"
-              >
-                <option value="">未分配房间</option>
-                {rooms.map((room) => (
-                  <option key={room.id} value={room.id}>
-                    {room.name}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: '', label: '未分配房间' },
+                  ...rooms.map((room) => ({ value: room.id, label: room.name })),
+                ]}
+                onChange={(roomId) => update('roomId', roomId)}
+                className="min-w-0 flex-1"
+              />
               <button
                 type="button"
                 className="btn h-[30px] shrink-0 px-2.5"

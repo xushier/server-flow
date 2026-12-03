@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
 import type { ProxyRule } from '../../../../shared/types';
+import { SliderSelect } from '@/components/ui/Select';
 
 interface ProxiesEditorProps {
   proxies: ProxyRule[];
@@ -65,16 +66,16 @@ export default function ProxiesEditor({
         >
           <div className="flex items-center gap-1.5">
             <span className="font-mono text-[9px] tracking-[0.1em] text-[var(--amber)]">URL</span>
-            <select
+            <SliderSelect
               value={proxy.urlScheme ?? proxy.scheme ?? 'https'}
-              onChange={(event) =>
-                update(index, { urlScheme: event.target.value as ProxyRule['urlScheme'] })
-              }
-              className="field h-[26px] w-[62px] px-1 text-[10px]"
-            >
-              <option value="https">HTTPS</option>
-              <option value="http">HTTP</option>
-            </select>
+              options={[
+                { value: 'https', label: 'HTTPS' },
+                { value: 'http', label: 'HTTP' },
+              ]}
+              onChange={(urlScheme) => update(index, { urlScheme })}
+              size="xs"
+              className="w-[82px] shrink-0"
+            />
             <input
               value={proxy.domain}
               onChange={(event) => update(index, { domain: event.target.value })}
@@ -107,14 +108,16 @@ export default function ProxiesEditor({
           </div>
           <div className="mt-1.5 flex items-center gap-1.5">
             <span className="w-[24px] shrink-0 font-mono text-[9px] text-[var(--dim)]">目标</span>
-            <select
+            <SliderSelect
               value={proxy.scheme ?? 'https'}
-              onChange={(event) => update(index, { scheme: event.target.value as ProxyRule['scheme'] })}
-              className="field h-[26px] w-[62px] px-1 text-[10px]"
-            >
-              <option value="https">HTTPS</option>
-              <option value="http">HTTP</option>
-            </select>
+              options={[
+                { value: 'https', label: 'HTTPS' },
+                { value: 'http', label: 'HTTP' },
+              ]}
+              onChange={(scheme) => update(index, { scheme })}
+              size="xs"
+              className="w-[82px] shrink-0"
+            />
             <input
               value={proxy.targetIp}
               onChange={(event) => update(index, { targetIp: event.target.value })}

@@ -1,4 +1,5 @@
 import type { NodeKind } from '../../../shared/types';
+import { MenuSelect } from '@/components/ui/Select';
 import { useTopologyStore } from '@/store/useTopologyStore';
 
 interface ParentPickerProps {
@@ -22,14 +23,15 @@ export default function ParentPicker({
   return (
     <label className="flex flex-col gap-1.5">
       <span className="label-xs">{label}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)} className="field h-[32px]">
-        <option value="">不指定（顶层节点）</option>
-        {options.map((node) => (
-          <option key={node.id} value={node.id}>
-            {node.name}
-          </option>
-        ))}
-      </select>
+      <MenuSelect
+        value={value}
+        options={[
+          { value: '', label: '不指定（顶层节点）' },
+          ...options.map((node) => ({ value: node.id, label: node.name })),
+        ]}
+        onChange={onChange}
+        className="w-full"
+      />
     </label>
   );
 }

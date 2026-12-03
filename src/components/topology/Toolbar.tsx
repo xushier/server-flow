@@ -1,5 +1,6 @@
 import { Eraser, LayoutGrid, Loader2, Maximize2, Plus, Radar, Search, Server, Zap } from 'lucide-react';
 import type { KindGroup } from '@/lib/kinds';
+import { SliderSelect } from '@/components/ui/Select';
 import { LAYOUT_OPTIONS, type LayoutMode } from '@/utils/topologyLayouts';
 
 interface ToolbarProps {
@@ -76,19 +77,16 @@ export default function Toolbar({
         <span className="hidden font-mono text-[10px] tracking-[0.08em] text-[var(--dim)] lg:inline">
           结构
         </span>
-        <select
+        <SliderSelect
           value={layoutMode}
-          onChange={(event) => onLayoutModeChange(event.target.value as LayoutMode)}
+          options={LAYOUT_OPTIONS.map(({ value, label }) => ({ value, label }))}
+          onChange={onLayoutModeChange}
+          size="xs"
           disabled={rackView}
           title={activeMode?.hint}
-          className="field h-[26px] w-[104px] cursor-pointer pr-1 text-[11px] disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {LAYOUT_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+          ariaLabel="布局方式"
+          className="w-[176px] shrink-0"
+        />
       </div>
 
       {rackView && (
