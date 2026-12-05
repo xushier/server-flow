@@ -13,6 +13,25 @@ dist-ssr
 *.local
 data
 
+# 隐私与环境配置（勿提交真实凭据）
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+.mcp.json
+
 # Local docs and share artifacts
 .trae/
 .trae-html-share-packages/

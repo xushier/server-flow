@@ -16,6 +16,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.5.1',
+    date: '2026-12-06',
+    title: '发布流程无 QEMU 多架构构建与隐私排除',
+    notes: [
+      '镜像改为 amd64 / arm64 原生 runner 并行构建，移除 QEMU 模拟后合并为多架构 manifest',
+      '一次发布工作流同时产出 latest、vX.Y.Z 与 X.Y.Z，不再按标签重复构建',
+      '发布前自动校验 package.json、package-lock.json、CHANGELOG 与 README 版本一致，并检查是否误提交隐私文件',
+      '补强 .gitignore / .dockerignore：排除 .env、数据库、日志与证书私钥',
+      'README 补充服务卡片、发布检查清单与隐私文件说明',
+    ],
+  },
+  {
     version: '1.5.0',
     date: '2026-12-03',
     title: '下拉控件滑块化与顶栏精简',
